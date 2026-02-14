@@ -3,17 +3,19 @@
 import { memo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 
+interface NoteNodeData {
+  title: string
+  type: 'note' | 'journal' | 'concept'
+}
+
 const typeColors: Record<string, { border: string; bg: string; text: string }> = {
   note: { border: '#3b82f6', bg: '#eff6ff', text: '#1e40af' },
   journal: { border: '#10b981', bg: '#ecfdf5', text: '#065f46' },
   concept: { border: '#f59e0b', bg: '#fffbeb', text: '#92400e' },
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function NoteNodeComponent({ data, selected }: any) {
-  const noteType = (data?.type as string) || 'note'
-  const colors = typeColors[noteType] || typeColors.note
-  const title = (data?.title as string) || 'Untitled'
+function NoteNodeComponent({ data, selected }: { data: NoteNodeData; selected?: boolean }) {
+  const colors = typeColors[data.type] || typeColors.note
 
   return (
     <div
@@ -33,15 +35,15 @@ function NoteNodeComponent({ data, selected }: any) {
         <p
           className="text-sm font-semibold truncate leading-tight"
           style={{ color: colors.text }}
-          title={title}
+          title={data.title}
         >
-          {title}
+          {data.title}
         </p>
         <span
           className="text-[10px] uppercase tracking-wider font-medium"
           style={{ color: colors.text, opacity: 0.7 }}
         >
-          {noteType}
+          {data.type}
         </span>
       </div>
       <Handle

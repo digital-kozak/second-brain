@@ -36,7 +36,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const nodeTypes: NodeTypes = { default: NoteNode }
+const nodeTypes = { default: NoteNode }
 
 export function GraphView() {
   const { notes, selectNote } = useNotesStore()

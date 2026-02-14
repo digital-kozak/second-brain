@@ -17,8 +17,8 @@
 
 | Task | Priority | Description | Assigned | Dependencies |
 |------|----------|-------------|----------|--------------|
-| TASK-012 | P1 | Bidirectional Notion sync (Notion → local) | dev-backend-kimi | TASK-011 |
-| TASK-013 | P1 | Token persistence (encrypted SQLite) | dev-backend-kimi | TASK-011 |
+| TASK-012 | P1 | Bidirectional Notion sync (Notion → local) | dev-backend-kimi | TASK-011 | ✅ APPROVED |
+| TASK-013 | P1 | Token persistence (encrypted SQLite) | dev-backend-kimi | TASK-011 | ✅ APPROVED |
 | TASK-014 | P2 | Conflict resolution UI | TBD | TASK-012 |
 | TASK-015 | P2 | Background sync (cron) | TBD | TASK-012, TASK-013 |
 | TASK-016 | P2 | Knowledge graph visualization (React Flow) | TBD | Phase 2.1 |

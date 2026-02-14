@@ -7,6 +7,9 @@ import {
   deleteNote,
   getOrCreateDailyJournal,
   getAllTags,
+  generateEmbeddingForNote,
+  deleteEmbedding,
+  generateMissingEmbeddings,
   type Note,
 } from '@/lib/db/actions'
 import {
@@ -18,7 +21,6 @@ import {
   extractTags,
   mergeTags,
 } from '@/lib/search'
-import { generateEmbeddingForNote, deleteEmbedding } from '@/lib/ollama/embeddings'
 
 interface NotesState {
   // Data
@@ -79,7 +81,7 @@ export const useNotesStore = create<NotesState>()(
       isSearchReady: false,
       error: null,
       
-      // Initialize - load notes and build search index
+      // Initialize - load notes, build search index, generate missing embeddings
       init: async () => {
         set({ isLoading: true, error: null })
         try {
@@ -94,6 +96,17 @@ export const useNotesStore = create<NotesState>()(
             selectedNoteId: get().selectedNoteId || (allNotes[0]?.id || null),
             isLoading: false,
           })
+          
+          // Generate missing embeddings in background (non-blocking)
+          if (typeof window !== 'undefined') {
+            generateMissingEmbeddings().then((count) => {
+              if (count > 0) {
+                console.log(`Generated ${count} missing embeddings`)
+              }
+            }).catch((err) => {
+              console.warn('Failed to generate missing embeddings:', err)
+            })
+          }
         } catch (err) {
           set({ 
             error: err instanceof Error ? err.message : 'Failed to initialize',
@@ -102,7 +115,7 @@ export const useNotesStore = create<NotesState>()(
         }
       },
       
-      // Load all notes from DB
+      // Load all notes from DB (with embedding generation)
       loadNotes: async () => {
         set({ isLoading: true, error: null })
         try {
@@ -117,6 +130,17 @@ export const useNotesStore = create<NotesState>()(
             selectedNoteId: get().selectedNoteId || (allNotes[0]?.id || null),
             isLoading: false,
           })
+          
+          // Generate missing embeddings in background (non-blocking)
+          if (typeof window !== 'undefined') {
+            generateMissingEmbeddings().then((count) => {
+              if (count > 0) {
+                console.log(`Generated ${count} missing embeddings`)
+              }
+            }).catch((err) => {
+              console.warn('Failed to generate missing embeddings:', err)
+            })
+          }
         } catch (err) {
           set({ 
             error: err instanceof Error ? err.message : 'Failed to load notes',
@@ -130,7 +154,7 @@ export const useNotesStore = create<NotesState>()(
         set({ selectedNoteId: id })
       },
       
-      // Create new note
+      // Create new note (with embedding generation)
       createNewNote: async (title) => {
         set({ isLoading: true, error: null })
         try {
@@ -147,6 +171,12 @@ export const useNotesStore = create<NotesState>()(
             selectedNoteId: newNote.id,
             isLoading: false,
           }))
+          
+          // Generate embedding in background for new note
+          generateEmbeddingForNote(newNote.id).catch((err) => {
+            console.warn('Failed to generate embedding for new note:', err)
+          })
+          
           return newNote
         } catch (err) {
           set({ 
@@ -196,7 +226,7 @@ export const useNotesStore = create<NotesState>()(
         }
       },
       
-      // Update note title
+      // Update note title (with embedding regeneration)
       updateNoteTitle: async (id, title) => {
         try {
           const updated = await updateNote(id, { title })
@@ -205,6 +235,11 @@ export const useNotesStore = create<NotesState>()(
             set((state) => ({
               notes: state.notes.map((n) => (n.id === id ? updated : n)),
             }))
+            
+            // Regenerate embedding in background since title changed
+            generateEmbeddingForNote(id).catch((err) => {
+              console.warn('Failed to regenerate embedding:', err)
+            })
           }
         } catch (err) {
           set({ 
@@ -213,12 +248,16 @@ export const useNotesStore = create<NotesState>()(
         }
       },
       
-      // Delete note
+      // Delete note (with embedding cleanup)
       deleteNoteById: async (id) => {
         try {
           const success = await deleteNote(id)
           if (success) {
             removeFromIndex(id)
+            // Delete embedding for the note
+            deleteEmbedding(id).catch((err) => {
+              console.warn('Failed to delete embedding:', err)
+            })
             set((state) => ({
               notes: state.notes.filter((n) => n.id !== id),
               selectedNoteId: state.selectedNoteId === id 
@@ -254,7 +293,7 @@ export const useNotesStore = create<NotesState>()(
         set({ activeTag: tag, activeView: 'tag' })
       },
       
-      // Open daily journal
+      // Open daily journal (with embedding generation)
       openDailyJournal: async () => {
         try {
           const journal = await getOrCreateDailyJournal()
@@ -275,6 +314,12 @@ export const useNotesStore = create<NotesState>()(
               activeView: 'journal',
             }
           })
+          
+          // Generate embedding for journal in background
+          generateEmbeddingForNote(journal.id).catch((err) => {
+            console.warn('Failed to generate embedding for journal:', err)
+          })
+          
           return journal
         } catch (err) {
           set({ 

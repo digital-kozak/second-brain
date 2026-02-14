@@ -6,7 +6,7 @@
 import { db } from '@/lib/db/index'
 import { embeddings, notes } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
-import { generateEmbedding, isOllamaAvailable, DEFAULT_MODEL } from '@/lib/ollama/client'
+import { generateEmbedding, isOllamaAvailable } from '@/lib/ollama/client'
 import type { Note } from '@/lib/db/actions'
 
 export interface SearchResult {
@@ -87,13 +87,7 @@ export function getAllEmbeddingsWithVectors(): EmbeddingWithVector[] {
 export function getEmbeddingsForNotes(noteIds: string[]): EmbeddingWithVector[] {
   if (noteIds.length === 0) return []
   
-  const noteEmbeddings = db
-    .select()
-    .from(embeddings)
-    .where(eq(embeddings.noteId, noteIds[0]))
-    .all()
-  
-  // For multiple note IDs, we need to filter in memory
+  // For multiple note IDs, we filter in memory
   // since Drizzle's SQLite driver has limited IN clause support
   const allEmbeddings = db.select().from(embeddings).all()
   const idSet = new Set(noteIds)

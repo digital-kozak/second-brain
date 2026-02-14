@@ -4,7 +4,7 @@
  */
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
-const DEFAULT_MODEL = 'nomic-embed-text'
+export const DEFAULT_MODEL = 'nomic-embed-text'
 const MAX_CONTEXT_LENGTH = 8000
 
 export interface OllamaEmbeddingResponse {

@@ -271,3 +271,138 @@ function stripHtml(html: string): string {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+// ============================================================================
+// EMBEDDINGS - Server actions for Ollama embedding management
+// ============================================================================
+
+import { generateEmbedding as generateOllamaEmbedding, isOllamaAvailable } from '@/lib/ollama/client'
+
+export type Embedding = typeof embeddings.$inferSelect
+
+const DEFAULT_EMBEDDING_MODEL = 'nomic-embed-text'
+
+/**
+ * Generate and store embedding for a note
+ * Returns null if Ollama is not available
+ */
+export async function generateEmbeddingForNote(
+  noteId: string,
+  model: string = DEFAULT_EMBEDDING_MODEL
+): Promise<Embedding | null> {
+  // Check if Ollama is available
+  const available = await isOllamaAvailable()
+  if (!available) {
+    console.warn('Ollama not available, skipping embedding generation')
+    return null
+  }
+
+  // Get note content
+  const note = await getNoteById(noteId)
+  if (!note) {
+    throw new Error(`Note not found: ${noteId}`)
+  }
+
+  // Combine title and content for embedding
+  const textToEmbed = `${note.title}\n\n${note.contentPlain || stripHtml(note.content)}`
+
+  // Generate embedding
+  const vector = await generateOllamaEmbedding(textToEmbed, model)
+
+  // Store embedding
+  return storeEmbedding(noteId, vector, model)
+}
+
+/**
+ * Store embedding for a note
+ */
+export async function storeEmbedding(
+  noteId: string,
+  vector: number[],
+  model: string = DEFAULT_EMBEDDING_MODEL
+): Promise<Embedding> {
+  const now = new Date()
+
+  // Serialize vector as Float32Array for compact storage
+  const vectorBuffer = new Float32Array(vector)
+
+  const embedding = {
+    noteId,
+    vector: Buffer.from(vectorBuffer.buffer) as unknown as Buffer,
+    model,
+    dimensions: vector.length,
+    createdAt: now,
+  }
+
+  // Upsert: delete existing then insert
+  db.delete(embeddings).where(eq(embeddings.noteId, noteId)).run()
+  db.insert(embeddings).values(embedding).run()
+
+  return db
+    .select()
+    .from(embeddings)
+    .where(eq(embeddings.noteId, noteId))
+    .get()!
+}
+
+/**
+ * Delete embedding for a note
+ */
+export async function deleteEmbedding(noteId: string): Promise<boolean> {
+  const result = db.delete(embeddings).where(eq(embeddings.noteId, noteId)).run()
+  return result.changes > 0
+}
+
+/**
+ * Get embedding for a note
+ */
+export async function getEmbedding(noteId: string): Promise<Embedding | undefined> {
+  return db.select().from(embeddings).where(eq(embeddings.noteId, noteId)).get()
+}
+
+/**
+ * Get all embeddings
+ */
+export async function getAllEmbeddings(): Promise<Embedding[]> {
+  return db.select().from(embeddings).all()
+}
+
+/**
+ * Check if Ollama is available
+ */
+export async function checkOllamaAvailable(): Promise<boolean> {
+  return isOllamaAvailable()
+}
+
+/**
+ * Generate embeddings for all notes without embeddings
+ * Returns count of generated embeddings
+ */
+export async function generateMissingEmbeddings(
+  model: string = DEFAULT_EMBEDDING_MODEL
+): Promise<number> {
+  const available = await isOllamaAvailable()
+  if (!available) {
+    console.warn('Ollama not available, skipping batch embedding generation')
+    return 0
+  }
+
+  // Find notes without embeddings
+  const allNotes = await getAllNotes()
+  const existingEmbeddings = await getAllEmbeddings()
+  const embeddedNoteIds = new Set(existingEmbeddings.map(e => e.noteId))
+
+  const notesWithoutEmbeddings = allNotes.filter(n => !embeddedNoteIds.has(n.id))
+
+  let count = 0
+  for (const note of notesWithoutEmbeddings) {
+    try {
+      await generateEmbeddingForNote(note.id, model)
+      count++
+    } catch (err) {
+      console.error(`Failed to generate embedding for note ${note.id}:`, err)
+    }
+  }
+
+  return count
+}

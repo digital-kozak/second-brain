@@ -2,212 +2,121 @@
 
 import { useEffect, useRef, useCallback } from 'react'
 import { useSyncStore } from '@/stores/sync'
-import { syncAllFromNotion } from '@/lib/notion/auth'
-import { checkNotionConnection } from '@/lib/notion/auth'
+import { syncAllFromNotion, checkNotionConnection } from '@/lib/notion/auth'
 
 /**
- * Hook to initialize background sync polling.
- * Call this once in your root layout or AppLayout.
+ * Hook that drives background sync polling.
+ * Mount once (e.g. in Header).
  */
 export function useSyncPoller() {
-  const syncStore = useSyncStore()
-  const intervalRef = useRef<NodeJS.Timeout | null>(null)
-  const visibilityHandlerRef = useRef<(() => void) | null>(null)
-  const onlineHandlerRef = useRef<(() => void) | null>(null)
-  const offlineHandlerRef = useRef<(() => void) | null>(null)
+  const {
+    isOnline,
+    autoSyncEnabled,
+    syncInterval,
+    setSyncing,
+    markSynced,
+    markError,
+    markOffline,
+    markOnline,
+    resetNextSync,
+  } = useSyncStore()
 
-  /**
-   * Perform the actual sync operation
-   */
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
   const performSync = useCallback(async () => {
-    // Don't sync if already syncing
-    if (syncStore.isSyncing) return
+    if (useSyncStore.getState().isSyncing) return
+    if (!navigator.onLine) { markOffline(); return }
 
-    // Don't sync if offline
-    if (!syncStore.isOnline) {
-      syncStore.markOffline()
-      return
-    }
+    const connected = await checkNotionConnection()
+    if (!connected) return // Notion not set up — silent skip
 
-    // Check if Notion is connected
-    const isConnected = await checkNotionConnection()
-    if (!isConnected) {
-      // No connection to Notion, skip sync but don't show error
-      // User might not have set up Notion yet
-      return
-    }
-
-    syncStore.setSyncing(true)
-
+    setSyncing(true)
     try {
-      // Perform bidirectional sync (import from Notion)
       const result = await syncAllFromNotion()
-
-      // Log any errors but don't fail the sync
       if (result.errors.length > 0) {
-        console.warn('Sync completed with errors:', result.errors)
+        console.warn('[sync] completed with errors', result.errors)
       }
-
-      syncStore.markSynced()
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Sync failed'
-      console.error('Background sync failed:', error)
-      syncStore.markError(errorMessage)
+      markSynced()
+    } catch (err) {
+      markError(err instanceof Error ? err.message : 'Sync failed')
     }
-  }, [syncStore])
+  }, [setSyncing, markSynced, markError, markOffline])
 
-  /**
-   * Sync immediately (useful for manual sync button)
-   */
-  const syncNow = useCallback(async () => {
-    await performSync()
+  // Interval poller
+  useEffect(() => {
+    if (intervalRef.current) clearInterval(intervalRef.current)
+    if (!autoSyncEnabled || !isOnline) return
+    resetNextSync()
+
+    intervalRef.current = setInterval(() => {
+      if (document.visibilityState === 'visible') performSync()
+    }, syncInterval)
+
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
+  }, [autoSyncEnabled, syncInterval, isOnline, performSync, resetNextSync])
+
+  // Visibility change — sync when user returns to tab
+  useEffect(() => {
+    const handler = () => {
+      if (document.visibilityState !== 'visible') return
+      if (!useSyncStore.getState().autoSyncEnabled) return
+      if (!navigator.onLine) return
+      const last = useSyncStore.getState().lastSyncAt
+      if (!last || Date.now() - last > 30_000) performSync()
+    }
+    document.addEventListener('visibilitychange', handler)
+    return () => document.removeEventListener('visibilitychange', handler)
   }, [performSync])
 
-  /**
-   * Setup the polling interval
-   */
+  // Online / offline events
   useEffect(() => {
-    // Clear existing interval
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current)
-      intervalRef.current = null
+    const goOnline = () => {
+      const wasOffline = !useSyncStore.getState().isOnline
+      markOnline()
+      if (wasOffline && useSyncStore.getState().autoSyncEnabled) performSync()
     }
+    const goOffline = () => markOffline()
 
-    // Only start polling if auto-sync is enabled
-    if (syncStore.autoSyncEnabled && syncStore.isOnline) {
-      // Set initial next sync time
-      syncStore.resetNextSync()
-
-      // Start the interval
-      intervalRef.current = setInterval(() => {
-        // Only sync if tab is visible
-        if (document.visibilityState === 'visible') {
-          performSync()
-        }
-      }, syncStore.syncInterval)
-    }
-
-    // Cleanup on unmount or when dependencies change
+    window.addEventListener('online', goOnline)
+    window.addEventListener('offline', goOffline)
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current)
-      }
+      window.removeEventListener('online', goOnline)
+      window.removeEventListener('offline', goOffline)
     }
-  }, [syncStore.autoSyncEnabled, syncStore.syncInterval, syncStore.isOnline, performSync, syncStore])
+  }, [performSync, markOnline, markOffline])
 
-  /**
-   * Handle visibility change - sync when user returns to tab
-   */
-  useEffect(() => {
-    visibilityHandlerRef.current = () => {
-      if (document.visibilityState === 'visible') {
-        // User returned to the tab
-        // Check if we should sync (been more than 30 seconds since last sync)
-        const lastSync = syncStore.lastSyncAt
-        const shouldSync =
-          !lastSync ||
-          Date.now() - lastSync.getTime() > 30000 // 30 seconds
-
-        if (shouldSync && syncStore.autoSyncEnabled && syncStore.isOnline) {
-          performSync()
-        }
-      }
-    }
-
-    document.addEventListener('visibilitychange', visibilityHandlerRef.current)
-
-    return () => {
-      if (visibilityHandlerRef.current) {
-        document.removeEventListener('visibilitychange', visibilityHandlerRef.current)
-      }
-    }
-  }, [performSync, syncStore])
-
-  /**
-   * Handle online/offline events
-   */
-  useEffect(() => {
-    onlineHandlerRef.current = () => {
-      const cameBackOnline = syncStore.markOnline()
-      if (cameBackOnline && syncStore.autoSyncEnabled) {
-        // Trigger sync when coming back online
-        performSync()
-      }
-    }
-
-    offlineHandlerRef.current = () => {
-      syncStore.markOffline()
-    }
-
-    window.addEventListener('online', onlineHandlerRef.current)
-    window.addEventListener('offline', offlineHandlerRef.current)
-
-    return () => {
-      if (onlineHandlerRef.current) {
-        window.removeEventListener('online', onlineHandlerRef.current)
-      }
-      if (offlineHandlerRef.current) {
-        window.removeEventListener('offline', offlineHandlerRef.current)
-      }
-    }
-  }, [performSync, syncStore])
-
-  return { syncNow }
+  return { syncNow: performSync }
 }
 
-/**
- * Format time since last sync for display
- */
-export function formatTimeSince(date: Date | null): string {
-  if (!date) return 'Never synced'
+// ── Display helpers ─────────────────────────────────────────────
 
-  const now = new Date()
-  const diff = now.getTime() - date.getTime()
-
-  const seconds = Math.floor(diff / 1000)
-  const minutes = Math.floor(seconds / 60)
-  const hours = Math.floor(minutes / 60)
-  const days = Math.floor(hours / 24)
-
-  if (days > 0) return `${days}d ago`
-  if (hours > 0) return `${hours}h ago`
-  if (minutes > 0) return `${minutes}m ago`
+export function formatTimeSince(epochMs: number | null): string {
+  if (!epochMs) return 'Never'
+  const diff = Date.now() - epochMs
+  const mins = Math.floor(diff / 60_000)
+  const hrs  = Math.floor(mins / 60)
+  const days = Math.floor(hrs / 24)
+  if (days > 0)  return `${days}d ago`
+  if (hrs > 0)   return `${hrs}h ago`
+  if (mins > 0)  return `${mins}m ago`
   return 'Just now'
 }
 
-/**
- * Format time until next sync for display
- */
-export function formatTimeUntil(date: Date | null): string {
-  if (!date) return 'Not scheduled'
-
-  const now = new Date()
-  const diff = date.getTime() - now.getTime()
-
+export function formatTimeUntil(epochMs: number | null): string {
+  if (!epochMs) return '—'
+  const diff = epochMs - Date.now()
   if (diff <= 0) return 'Soon'
-
-  const minutes = Math.floor(diff / 60000)
-  const seconds = Math.floor((diff % 60000) / 1000)
-
-  if (minutes > 0) return `${minutes}m ${seconds}s`
-  return `${seconds}s`
+  const mins = Math.floor(diff / 60_000)
+  const secs = Math.floor((diff % 60_000) / 1000)
+  return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`
 }
 
-/**
- * Get status color for UI indicator
- */
-export function getStatusColor(status: ReturnType<typeof useSyncStore.getState>['syncStatus']): string {
+export function statusDotColor(status: string): string {
   switch (status) {
-    case 'syncing':
-      return 'bg-blue-500'
-    case 'success':
-      return 'bg-green-500'
-    case 'error':
-      return 'bg-red-500'
-    case 'offline':
-      return 'bg-yellow-500'
-    case 'idle':
-    default:
-      return 'bg-gray-400'
+    case 'syncing':  return 'bg-blue-500'
+    case 'success':  return 'bg-green-500'
+    case 'error':    return 'bg-red-500'
+    case 'offline':  return 'bg-yellow-500'
+    default:         return 'bg-gray-400'
   }
 }

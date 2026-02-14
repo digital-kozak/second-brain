@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db/index'
 import { syncState, notes } from '@/lib/db/schema'
-import { eq, and, desc } from 'drizzle-orm'
+import { eq, and, desc, sql } from 'drizzle-orm'
 import crypto from 'crypto'
 
 // Conflict data structure
@@ -72,7 +72,7 @@ export async function getPendingConflicts(): Promise<ConflictRecord[]> {
  */
 export async function getConflictCount(): Promise<number> {
   const result = await db
-    .select({ count: db.fn.count() })
+    .select({ count: sql<number>`count(*)` })
     .from(syncState)
     .where(eq(syncState.syncStatus, 'conflict'))
     .get()

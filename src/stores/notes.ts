@@ -18,6 +18,7 @@ import {
   extractTags,
   mergeTags,
 } from '@/lib/search'
+import { generateEmbeddingForNote, deleteEmbedding } from '@/lib/ollama/embeddings'
 
 interface NotesState {
   // Data
@@ -156,7 +157,7 @@ export const useNotesStore = create<NotesState>()(
         }
       },
       
-      // Update note content (with tag extraction)
+      // Update note content (with tag extraction and embedding generation)
       updateNoteContent: async (id, content) => {
         try {
           // Extract tags from content
@@ -182,6 +183,11 @@ export const useNotesStore = create<NotesState>()(
               notes: state.notes.map((n) => (n.id === id ? updated : n)),
               tags: [...new Set([...state.tags, ...mergedTags])].sort(),
             }))
+            
+            // Generate embedding in background (non-blocking)
+            generateEmbeddingForNote(id).catch((err) => {
+              console.warn('Failed to generate embedding:', err)
+            })
           }
         } catch (err) {
           set({ 

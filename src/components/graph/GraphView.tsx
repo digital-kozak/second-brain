@@ -11,13 +11,14 @@ import {
   type Node,
   type Edge,
   type ReactFlowInstance,
+  type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
 import { useNotesStore } from '@/stores/notes'
 import { useGraphStore } from '@/stores/graph'
 import { NoteNode } from './NoteNode'
-import { buildGraph } from '@/lib/graph/builder'
+import { buildGraph, type GraphNodeData } from '@/lib/graph/builder'
 import { getAllNoteLinks } from '@/lib/db/actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,15 +36,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const nodeTypes: any = { default: NoteNode }
-
-interface NodeData {
-  title: string
-  label: string
-  noteId: string
-  type: 'note' | 'journal' | 'concept'
-}
+const nodeTypes: NodeTypes = { default: NoteNode }
 
 export function GraphView() {
   const { notes, selectNote } = useNotesStore()
@@ -97,7 +90,7 @@ export function GraphView() {
 
     const visibleIds = new Set<string>()
     for (const node of nodes) {
-      const d = node.data as unknown as NodeData
+      const d = node.data as GraphNodeData
       let visible = true
       if (d.type === 'note' && !showNotes) visible = false
       if (d.type === 'journal' && !showJournals) visible = false
@@ -124,7 +117,7 @@ export function GraphView() {
   // Handle node click
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
-      const d = node.data as unknown as NodeData
+      const d = node.data as GraphNodeData
       if (d.noteId) {
         selectNote(d.noteId)
       }
@@ -264,7 +257,7 @@ export function GraphView() {
               <MiniMap
                 className="bg-background border rounded-md shadow-sm"
                 nodeColor={(node) => {
-                  const d = node.data as unknown as NodeData
+                  const d = node.data as GraphNodeData
                   if (d.type === 'journal') return '#10b981'
                   if (d.type === 'concept') return '#f59e0b'
                   return '#3b82f6'

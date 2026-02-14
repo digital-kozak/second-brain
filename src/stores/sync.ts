@@ -3,31 +3,28 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
-export type SyncStatus = 'idle' | 'syncing' | 'success' | 'error' | 'offline'
+export type SyncStatusType = 'idle' | 'syncing' | 'success' | 'error' | 'offline'
 
 export const SYNC_INTERVALS = [
-  { value: 60000, label: '1 minute' },
-  { value: 5 * 60000, label: '5 minutes' },
-  { value: 10 * 60000, label: '10 minutes' },
-  { value: 30 * 60000, label: '30 minutes' },
-  { value: 60 * 60000, label: '1 hour' },
+  { value: 60_000, label: '1 minute' },
+  { value: 5 * 60_000, label: '5 minutes' },
+  { value: 10 * 60_000, label: '10 minutes' },
+  { value: 30 * 60_000, label: '30 minutes' },
+  { value: 60 * 60_000, label: '1 hour' },
 ] as const
 
-export const DEFAULT_SYNC_INTERVAL = 5 * 60000 // 5 minutes
+export const DEFAULT_SYNC_INTERVAL = 5 * 60_000
 
 interface SyncState {
-  // State
   isSyncing: boolean
-  lastSyncAt: Date | null
-  nextSyncAt: Date | null
+  lastSyncAt: number | null
+  nextSyncAt: number | null
   autoSyncEnabled: boolean
   syncInterval: number
   isOnline: boolean
-  pendingChanges: number
-  syncStatus: SyncStatus
+  syncStatus: SyncStatusType
   lastError: string | null
 
-  // Actions
   setSyncing: (syncing: boolean) => void
   markSynced: () => void
   markError: (error: string) => void
@@ -35,8 +32,6 @@ interface SyncState {
   markOnline: () => void
   setAutoSync: (enabled: boolean) => void
   setSyncInterval: (interval: number) => void
-  incrementPendingChanges: () => void
-  clearPendingChanges: () => void
   resetNextSync: () => void
   clearError: () => void
 }
@@ -44,107 +39,56 @@ interface SyncState {
 export const useSyncStore = create<SyncState>()(
   persist(
     (set, get) => ({
-      // Initial state
       isSyncing: false,
       lastSyncAt: null,
       nextSyncAt: null,
       autoSyncEnabled: true,
       syncInterval: DEFAULT_SYNC_INTERVAL,
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
-      pendingChanges: 0,
-      syncStatus: 'idle',
+      syncStatus: 'idle' as SyncStatusType,
       lastError: null,
 
-      // Set syncing state
-      setSyncing: (syncing) => {
-        set({
-          isSyncing: syncing,
-          syncStatus: syncing ? 'syncing' : get().syncStatus,
-        })
-      },
+      setSyncing: (syncing) =>
+        set({ isSyncing: syncing, syncStatus: syncing ? 'syncing' : get().syncStatus }),
 
-      // Mark sync completed successfully
       markSynced: () => {
-        const now = new Date()
-        const nextSync = new Date(now.getTime() + get().syncInterval)
+        const now = Date.now()
         set({
           isSyncing: false,
           lastSyncAt: now,
-          nextSyncAt: nextSync,
+          nextSyncAt: now + get().syncInterval,
           syncStatus: 'success',
           lastError: null,
-          pendingChanges: 0,
         })
       },
 
-      // Mark sync error
-      markError: (error) => {
-        set({
-          isSyncing: false,
-          syncStatus: 'error',
-          lastError: error,
-        })
-      },
+      markError: (error) =>
+        set({ isSyncing: false, syncStatus: 'error', lastError: error }),
 
-      // Mark offline
-      markOffline: () => {
-        set({
-          isOnline: false,
-          syncStatus: 'offline',
-        })
-      },
+      markOffline: () =>
+        set({ isOnline: false, syncStatus: 'offline' }),
 
-      // Mark online
-      markOnline: () => {
-        const wasOffline = !get().isOnline
-        set({
-          isOnline: true,
-          syncStatus: 'idle',
-        })
-        // Return true if we just came back online (for triggering sync)
-        return wasOffline
-      },
+      markOnline: () =>
+        set({ isOnline: true, syncStatus: 'idle' }),
 
-      // Toggle auto-sync
       setAutoSync: (enabled) => {
         set({ autoSyncEnabled: enabled })
-        if (enabled) {
-          get().resetNextSync()
-        }
+        if (enabled) get().resetNextSync()
       },
 
-      // Set sync interval
       setSyncInterval: (interval) => {
         set({ syncInterval: interval })
         get().resetNextSync()
       },
 
-      // Increment pending changes counter
-      incrementPendingChanges: () => {
-        set((state) => ({
-          pendingChanges: state.pendingChanges + 1,
-          syncStatus: state.syncStatus === 'success' ? 'idle' : state.syncStatus,
-        }))
-      },
-
-      // Clear pending changes
-      clearPendingChanges: () => {
-        set({ pendingChanges: 0 })
-      },
-
-      // Reset next sync time based on current time + interval
       resetNextSync: () => {
         if (get().autoSyncEnabled) {
-          set({
-            nextSyncAt: new Date(Date.now() + get().syncInterval),
-          })
+          set({ nextSyncAt: Date.now() + get().syncInterval })
         }
       },
 
-      // Clear error
-      clearError: () => {
-        set({ lastError: null, syncStatus: 'idle' })
-      },
+      clearError: () =>
+        set({ lastError: null, syncStatus: 'idle' }),
     }),
     {
       name: 'second-brain-sync',
@@ -153,6 +97,6 @@ export const useSyncStore = create<SyncState>()(
         syncInterval: state.syncInterval,
         lastSyncAt: state.lastSyncAt,
       }),
-    }
-  )
+    },
+  ),
 )

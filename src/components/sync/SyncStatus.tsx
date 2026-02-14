@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useSyncStore, SYNC_INTERVALS } from '@/stores/sync'
 import { formatTimeSince, formatTimeUntil, statusDotColor } from '@/lib/sync/poller'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ interface SyncStatusProps {
 
 export function SyncStatus({ onSyncNow }: SyncStatusProps) {
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const {
     isSyncing,
     lastSyncAt,
@@ -39,15 +40,23 @@ export function SyncStatus({ onSyncNow }: SyncStatusProps) {
     setSyncInterval,
   } = useSyncStore()
 
-  const statusText = !isOnline
-    ? 'Offline'
-    : isSyncing
-      ? 'Syncing…'
-      : syncStatus === 'error'
-        ? 'Sync failed'
-        : `Synced ${formatTimeSince(lastSyncAt)}`
+  // Prevent hydration mismatch
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  const statusText = !mounted
+    ? 'Loading...'
+    : !isOnline
+      ? 'Offline'
+      : isSyncing
+        ? 'Syncing…'
+        : syncStatus === 'error'
+          ? 'Sync failed'
+          : `Synced ${formatTimeSince(lastSyncAt)}`
 
   const StatusIcon = () => {
+    if (!mounted) return <div className="h-2 w-2 rounded-full bg-gray-300" />
     if (!isOnline) return <WifiOff className="h-3.5 w-3.5 text-yellow-500" />
     if (isSyncing) return <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-500" />
     if (syncStatus === 'error') return <AlertCircle className="h-3.5 w-3.5 text-red-500" />

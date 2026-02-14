@@ -1,0 +1,467 @@
+ ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of /home/shapi/.openclaw/workspace/second-brain/package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles: 
+   * /home/shapi/.openclaw/workspace/second-brain/app/package-lock.json
+
+ ⚠ Cross origin request detected from 172.18.59.218 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: notes
+    at getAllNotes (src/lib/db/actions.ts:19:65)
+  17 | // Get all notes
+  18 | export async function getAllNotes(): Promise<Note[]> {
+> 19 |   return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+     |                                                                 ^
+  20 | }
+  21 |
+  22 | // Get note by ID {
+  code: 'SQLITE_ERROR',
+  digest: '2610284483'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: notes
+    at getAllNotes (src/lib/db/actions.ts:19:65)
+  17 | // Get all notes
+  18 | export async function getAllNotes(): Promise<Note[]> {
+> 19 |   return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+     |                                                                 ^
+  20 | }
+  21 |
+  22 | // Get note by ID {
+  code: 'SQLITE_ERROR',
+  digest: '2610284483'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: notes
+    at getAllNotes (src/lib/db/actions.ts:19:65)
+  17 | // Get all notes
+  18 | export async function getAllNotes(): Promise<Note[]> {
+> 19 |   return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+     |                                                                 ^
+  20 | }
+  21 |
+  22 | // Get note by ID {
+  code: 'SQLITE_ERROR',
+  digest: '2610284483'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: notes
+    at getAllNotes (src/lib/db/actions.ts:19:65)
+  17 | // Get all notes
+  18 | export async function getAllNotes(): Promise<Note[]> {
+> 19 |   return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+     |                                                                 ^
+  20 | }
+  21 |
+  22 | // Get note by ID {
+  code: 'SQLITE_ERROR',
+  digest: '2610284483'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: notes
+    at getAllNotes (src/lib/db/actions.ts:19:65)
+  17 | // Get all notes
+  18 | export async function getAllNotes(): Promise<Note[]> {
+> 19 |   return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+     |                                                                 ^
+  20 | }
+  21 |
+  22 | // Get note by ID {
+  code: 'SQLITE_ERROR',
+  digest: '2610284483'
+}
+ ⨯ [Error: aborted] { code: 'ECONNRESET', digest: '3348117389' }
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⚠ Fast Refresh had to perform a full reload due to a runtime error.
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}
+ ⨯ SqliteError: no such table: sync_state
+    at getConflictCount (src/lib/notion/conflicts.ts:78:6)
+  76 |     .from(syncState)
+  77 |     .where(eq(syncState.syncStatus, 'conflict'))
+> 78 |     .get()
+     |      ^
+  79 |
+  80 |   return result?.count as number || 0
+  81 | } {
+  code: 'SQLITE_ERROR',
+  digest: '1753849596'
+}

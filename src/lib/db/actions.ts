@@ -1,0 +1,177 @@
+'use server'
+
+import { db } from './index'
+import { notes, noteLinks, embeddings } from './schema'
+import { eq, like, desc, and, or } from 'drizzle-orm'
+import crypto from 'crypto'
+
+// Generate UUID
+function generateId(): string {
+  return crypto.randomUUID()
+}
+
+// Types
+export type Note = typeof notes.$inferSelect
+export type NoteLink = typeof noteLinks.$inferSelect
+
+// Get all notes
+export async function getAllNotes(): Promise<Note[]> {
+  return db.select().from(notes).orderBy(desc(notes.updatedAt)).all()
+}
+
+// Get note by ID
+export async function getNoteById(id: string): Promise<Note | undefined> {
+  return db.select().from(notes).where(eq(notes.id, id)).get()
+}
+
+// Get note by title
+export async function getNoteByTitle(title: string): Promise<Note | undefined> {
+  return db.select().from(notes).where(eq(notes.title, title)).get()
+}
+
+// Search notes
+export async function searchNotes(query: string): Promise<Note[]> {
+  const searchTerm = `%${query}%`
+  return db
+    .select()
+    .from(notes)
+    .where(
+      or(
+        like(notes.title, searchTerm),
+        like(notes.content, searchTerm),
+        like(notes.contentPlain, searchTerm)
+      )
+    )
+    .orderBy(desc(notes.updatedAt))
+    .all()
+}
+
+// Create note
+export async function createNote(data: {
+  title: string
+  content?: string
+  type?: 'note' | 'journal' | 'concept'
+  tags?: string[]
+}): Promise<Note> {
+  const now = new Date()
+  const id = generateId()
+  
+  const note = {
+    id,
+    title: data.title,
+    content: data.content || '',
+    contentPlain: stripHtml(data.content || ''),
+    type: data.type || 'note',
+    tags: JSON.stringify(data.tags || []),
+    createdAt: now,
+    updatedAt: now,
+  }
+  
+  db.insert(notes).values(note).run()
+  return getNoteById(id) as Promise<Note>
+}
+
+// Update note
+export async function updateNote(
+  id: string,
+  data: Partial<{
+    title: string
+    content: string
+    type: 'note' | 'journal' | 'concept'
+    tags: string[]
+  }>
+): Promise<Note | undefined> {
+  const existing = await getNoteById(id)
+  if (!existing) return undefined
+  
+  const updates: Partial<typeof notes.$inferInsert> = {
+    updatedAt: new Date(),
+  }
+  
+  if (data.title !== undefined) updates.title = data.title
+  if (data.content !== undefined) {
+    updates.content = data.content
+    updates.contentPlain = stripHtml(data.content)
+  }
+  if (data.type !== undefined) updates.type = data.type
+  if (data.tags !== undefined) updates.tags = JSON.stringify(data.tags)
+  
+  db.update(notes).set(updates).where(eq(notes.id, id)).run()
+  return getNoteById(id)
+}
+
+// Delete note
+export async function deleteNote(id: string): Promise<boolean> {
+  const result = db.delete(notes).where(eq(notes.id, id)).run()
+  return result.changes > 0
+}
+
+// Get or create daily journal
+export async function getOrCreateDailyJournal(): Promise<Note> {
+  const today = new Date()
+  const dateStr = today.toISOString().split('T')[0]
+  const title = `Journal - ${today.toLocaleDateString('en-US', { 
+    month: 'short', 
+    day: 'numeric', 
+    year: 'numeric' 
+  })}`
+  
+  // Check if today's journal exists
+  const existing = db
+    .select()
+    .from(notes)
+    .where(
+      and(
+        eq(notes.type, 'journal'),
+        like(notes.title, `%${dateStr}%`)
+      )
+    )
+    .get()
+  
+  if (existing) return existing
+  
+  // Create new daily journal
+  return createNote({
+    title,
+    content: `<h2>${today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h2><p></p>`,
+    type: 'journal',
+    tags: ['journal', 'daily'],
+  })
+}
+
+// Get all tags
+export async function getAllTags(): Promise<string[]> {
+  const allNotes = db.select({ tags: notes.tags }).from(notes).all()
+  const tagSet = new Set<string>()
+  
+  for (const note of allNotes) {
+    if (note.tags) {
+      try {
+        const parsed = JSON.parse(note.tags) as string[]
+        parsed.forEach(tag => tagSet.add(tag))
+      } catch {
+        // Ignore invalid JSON
+      }
+    }
+  }
+  
+  return Array.from(tagSet).sort()
+}
+
+// Get notes by tag
+export async function getNotesByTag(tag: string): Promise<Note[]> {
+  return db
+    .select()
+    .from(notes)
+    .where(like(notes.tags, `%"${tag}"%`))
+    .orderBy(desc(notes.updatedAt))
+    .all()
+}
+
+// Helper: Strip HTML
+function stripHtml(html: string): string {
+  return html
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

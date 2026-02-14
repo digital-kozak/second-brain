@@ -2,6 +2,10 @@
 
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import { useEffect, useCallback } from 'react'
+import { useNotesStore } from '@/stores/notes'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { WikiLink } from './extensions/wiki-link'
 import { WikiLinkSuggester } from './extensions/wiki-link-suggester'
 import { createWikiLinkSuggestion, NoteItem } from './extensions/wiki-link-suggestion'
@@ -9,112 +13,55 @@ import { Transclusion } from './extensions/transclusion'
 import { TransclusionSuggester } from './extensions/transclusion-suggester'
 import { createTransclusionSuggestion } from './extensions/transclusion-suggestion'
 import { TransclusionNote } from './extensions/transclusion'
-
-// Sample notes with content for wiki-links (title only)
-const SAMPLE_NOTES: NoteItem[] = [
-  { id: '1', title: 'Getting Started' },
-  { id: '2', title: 'Daily Journal' },
-  { id: '3', title: 'Project Ideas' },
-  { id: '4', title: 'Meeting Notes' },
-  { id: '5', title: 'Reading List' },
-  { id: '6', title: 'Second Brain Architecture' },
-  { id: '7', title: 'TipTap Extensions' },
-  { id: '8', title: 'Knowledge Graph' },
-]
-
-// FIX #5: Full notes with content for transclusions - passed via extension options
-const TRANSLUSION_NOTES: TransclusionNote[] = [
-  { 
-    id: '1', 
-    title: 'Getting Started',
-    content: `<p>Welcome to your Second Brain! This note contains some <strong>important</strong> information to help you get started.</p>
-<p>Key features include:</p>
-<ul>
-  <li>Wiki-links with [[ syntax</li>
-  <li>Transclusions with ![[ syntax</li>
-  <li>Rich text editing</li>
-</ul>`
-  },
-  { 
-    id: '2', 
-    title: 'Daily Journal',
-    content: `<p><em>Today\'s thoughts and reflections...</em></p>
-<p>Keep track of your daily progress and insights here.</p>`
-  },
-  { 
-    id: '3', 
-    title: 'Project Ideas',
-    content: `<p>A collection of project ideas:</p>
-<ol>
-  <li>Second Brain App</li>
-  <li>Knowledge Graph Visualizer</li>
-  <li>AI-powered Note Taker</li>
-</ol>`
-  },
-  { 
-    id: '4', 
-    title: 'Meeting Notes',
-    content: `<p>Meeting with the team on <strong>Monday</strong>.</p>
-<blockquote>Discussion points:</blockquote>
-<ul>
-  <li>Q4 roadmap review</li>
-  <li>Budget allocation</li>
-</ul>`
-  },
-  { 
-    id: '5', 
-    title: 'Reading List',
-    content: `<p>Books to read:</p>
-<ul>
-  <li><em>Thinking, Fast and Slow</em> by Daniel Kahneman</li>
-  <li><em>Atomic Habits</em> by James Clear</li>
-  <li><em>Building a Second Brain</em> by Tiago Forte</li>
-</ul>`
-  },
-  { 
-    id: '6', 
-    title: 'Second Brain Architecture',
-    content: `<p>The Second Brain architecture consists of:</p>
-<h3>Core Components</h3>
-<ul>
-  <li>Note storage system</li>
-  <li>Knowledge graph</li>
-  <li>Search and retrieval</li>
-</ul>`
-  },
-  { 
-    id: '7', 
-    title: 'TipTap Extensions',
-    content: `<p>TipTap is a headless editor framework that provides:</p>
-<pre><code>// Example extension
-const Extension = Node.create({
-  name: 'customNode',
-})</code></pre>
-<p>Learn more at <strong>tiptap.dev</strong>.</p>`
-  },
-  { 
-    id: '8', 
-    title: 'Knowledge Graph',
-    content: `<p>Knowledge graphs represent information as a network of <strong>nodes</strong> and <strong>edges</strong>.</p>
-<p>Benefits include:</p>
-<ul>
-  <li>Visual connections between ideas</li>
-  <li>Serendipitous discovery</li>
-  <li>Relationship mapping</li>
-</ul>`
-  },
-]
+import { 
+  Bold, 
+  Italic, 
+  List, 
+  ListOrdered, 
+  Quote, 
+  Code,
+  Heading1,
+  Heading2,
+  Save
+} from 'lucide-react'
+import { getAllNotes } from '@/lib/db/queries'
 
 export function Editor() {
-  const wikiLinkSuggestion = createWikiLinkSuggestion(SAMPLE_NOTES)
-  const transclusionSuggestion = createTransclusionSuggestion(TRANSLUSION_NOTES)
+  const { 
+    getSelectedNote, 
+    updateNoteContent, 
+    updateNoteTitle,
+    notes,
+  } = useNotesStore()
+  
+  const selectedNote = getSelectedNote()
+  
+  // Get all notes for wiki-link suggestions
+  const allNotes: NoteItem[] = notes.map(n => ({ 
+    id: n.id, 
+    title: n.title 
+  }))
+  
+  // Get notes with content for transclusions
+  const transclusionNotes: TransclusionNote[] = notes.map(n => ({
+    id: n.id,
+    title: n.title,
+    content: n.content || '<p></p>',
+  }))
+
+  const wikiLinkSuggestion = createWikiLinkSuggestion(allNotes)
+  const transclusionSuggestion = createTransclusionSuggestion(transclusionNotes)
 
   const editor = useEditor({
     extensions: [
       StarterKit,
       WikiLink.configure({
         onWikiLinkClick: (title: string) => {
-          console.log('[WikiLink] Navigate to:', title)
+          // Find note by title and select it
+          const note = notes.find(n => n.title === title)
+          if (note) {
+            useNotesStore.getState().selectNote(note.id)
+          }
         },
       }),
       WikiLinkSuggester.configure({
@@ -130,15 +77,13 @@ export function Editor() {
           },
         },
       }),
-      // FIX #5: Pass notes through extension options instead of storage
       Transclusion.configure({
-        notes: TRANSLUSION_NOTES,
+        notes: transclusionNotes,
       }),
       TransclusionSuggester.configure({
         suggestion: {
           ...transclusionSuggestion,
           command: ({ editor, range, props: item }) => {
-            // Delete the trigger text `![[` and any query typed
             editor
               .chain()
               .focus()
@@ -149,54 +94,211 @@ export function Editor() {
         },
       }),
     ],
-    content: `
-      <p>Welcome to your Second Brain! Try typing <code>[[</code> to link to another note.</p>
-      <p>Try typing <code>![[</code> to embed (transclude) another note's content.</p>
-      <p></p>
-    `,
+    content: selectedNote?.content || '<p></p>',
     immediatelyRender: false,
     editorProps: {
       attributes: {
         class:
-          'prose prose-lg max-w-none focus:outline-none min-h-[300px] px-4 py-3',
+          'prose prose-lg max-w-none focus:outline-none min-h-[400px] px-4 py-4',
       },
+    },
+    onUpdate: ({ editor }) => {
+      if (selectedNote) {
+        // Debounced save would be better, but direct for now
+        const content = editor.getHTML()
+        updateNoteContent(selectedNote.id, content)
+      }
     },
   })
 
-  return (
-    <div className="border rounded-lg bg-white shadow-sm">
-      <div className="border-b px-4 py-2 text-sm text-gray-500 font-medium">
-        Editor
+  // Update editor content when selected note changes
+  useEffect(() => {
+    if (editor && selectedNote) {
+      editor.commands.setContent(selectedNote.content || '<p></p>')
+    }
+  }, [editor, selectedNote?.id])
+
+  // Handle title change
+  const handleTitleChange = useCallback((newTitle: string) => {
+    if (selectedNote) {
+      updateNoteTitle(selectedNote.id, newTitle)
+    }
+  }, [selectedNote, updateNoteTitle])
+
+  if (!selectedNote) {
+    return (
+      <div className="h-full flex items-center justify-center text-muted-foreground">
+        <div className="text-center">
+          <p className="text-lg font-medium mb-2">No note selected</p>
+          <p className="text-sm">Create a new note or select one from the sidebar</p>
+        </div>
       </div>
-      <EditorContent editor={editor} />
+    )
+  }
+
+  return (
+    <div className="h-full flex flex-col">
+      {/* Title Bar */}
+      <div className="border-b px-6 py-4">
+        <Input
+          value={selectedNote.title}
+          onChange={(e) => handleTitleChange(e.target.value)}
+          className="text-2xl font-bold border-0 bg-transparent px-0 focus-visible:ring-0 placeholder:text-muted-foreground"
+          placeholder="Untitled Note"
+        />
+        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+          <span>
+            Created: {new Date(selectedNote.createdAt).toLocaleDateString()}
+          </span>
+          <span>
+            Updated: {new Date(selectedNote.updatedAt).toLocaleString()}
+          </span>
+          {selectedNote.type !== 'note' && (
+            <span className="capitalize px-2 py-0.5 bg-muted rounded">
+              {selectedNote.type}
+            </span>
+          )}
+        </div>
+      </div>
+      
+      {/* Toolbar */}
+      <div className="border-b px-6 py-2 flex items-center gap-1">
+        <ToolbarButton 
+          icon={Bold} 
+          onClick={() => editor?.chain().focus().toggleBold().run()}
+          isActive={editor?.isActive('bold')}
+        />
+        <ToolbarButton 
+          icon={Italic} 
+          onClick={() => editor?.chain().focus().toggleItalic().run()}
+          isActive={editor?.isActive('italic')}
+        />
+        <div className="w-px h-6 bg-border mx-1" />
+        <ToolbarButton 
+          icon={Heading1} 
+          onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
+          isActive={editor?.isActive('heading', { level: 1 })}
+        />
+        <ToolbarButton 
+          icon={Heading2} 
+          onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+          isActive={editor?.isActive('heading', { level: 2 })}
+        />
+        <div className="w-px h-6 bg-border mx-1" />
+        <ToolbarButton 
+          icon={List} 
+          onClick={() => editor?.chain().focus().toggleBulletList().run()}
+          isActive={editor?.isActive('bulletList')}
+        />
+        <ToolbarButton 
+          icon={ListOrdered} 
+          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
+          isActive={editor?.isActive('orderedList')}
+        />
+        <div className="w-px h-6 bg-border mx-1" />
+        <ToolbarButton 
+          icon={Quote} 
+          onClick={() => editor?.chain().focus().toggleBlockquote().run()}
+          isActive={editor?.isActive('blockquote')}
+        />
+        <ToolbarButton 
+          icon={Code} 
+          onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
+          isActive={editor?.isActive('codeBlock')}
+        />
+        
+        <div className="flex-1" />
+        <span className="text-xs text-muted-foreground">
+          Type [[ for wiki-links
+        </span>
+      </div>
+      
+      {/* Editor Content */}
+      <div className="flex-1 overflow-auto">
+        <EditorContent editor={editor} />
+      </div>
+      
+      {/* Styles */}
       <style jsx global>{`
         .wiki-link {
-          color: #2563eb;
+          color: hsl(var(--primary));
           text-decoration: underline;
           text-decoration-style: dotted;
           cursor: pointer;
           font-weight: 500;
         }
         .wiki-link:hover {
-          color: #1d4ed8;
+          opacity: 0.8;
           text-decoration-style: solid;
         }
         
-        /* Transclusion block styles */
         .transclusion-block-wrapper {
           transition: all 0.2s ease;
+          border: 1px solid hsl(var(--border));
+          border-radius: 0.5rem;
+          padding: 1rem;
+          margin: 0.5rem 0;
         }
         
         .transclusion-block-wrapper:hover {
-          background-color: #eff6ff;
-          border-color: #3b82f6;
+          background-color: hsl(var(--accent));
+          border-color: hsl(var(--primary));
         }
         
         .transclusion-block-wrapper.ProseMirror-selectednode {
-          outline: 2px solid #3b82f6;
+          outline: 2px solid hsl(var(--primary));
           outline-offset: 2px;
+        }
+        
+        /* ProseMirror dark mode support */
+        .prose {
+          color: hsl(var(--foreground));
+        }
+        .prose strong {
+          color: hsl(var(--foreground));
+        }
+        .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
+          color: hsl(var(--foreground));
+        }
+        .prose p {
+          color: hsl(var(--foreground));
+        }
+        .prose ul, .prose ol {
+          color: hsl(var(--foreground));
+        }
+        .prose blockquote {
+          color: hsl(var(--muted-foreground));
+          border-left-color: hsl(var(--border));
+        }
+        .prose code {
+          color: hsl(var(--foreground));
+          background-color: hsl(var(--muted));
+        }
+        .prose pre {
+          background-color: hsl(var(--muted));
         }
       `}</style>
     </div>
+  )
+}
+
+function ToolbarButton({ 
+  icon: Icon, 
+  onClick, 
+  isActive 
+}: { 
+  icon: React.ComponentType<{ className?: string }>
+  onClick: () => void
+  isActive?: boolean
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={`h-8 w-8 ${isActive ? 'bg-muted' : ''}`}
+      onClick={onClick}
+    >
+      <Icon className="h-4 w-4" />
+    </Button>
   )
 }

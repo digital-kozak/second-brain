@@ -16,6 +16,8 @@ import {
   Home,
 } from 'lucide-react'
 import { useNotesStore } from '@/stores/notes'
+import { SyncStatus } from '@/components/sync/SyncStatus'
+import { useSyncPoller } from '@/lib/sync/poller'
 
 interface HeaderProps {
   children?: React.ReactNode
@@ -24,6 +26,7 @@ interface HeaderProps {
 export function Header({ children }: HeaderProps) {
   const { isOpen, open } = useSidebarStore()
   const { createNewNote, selectNote } = useNotesStore()
+  const { syncNow } = useSyncPoller()
 
   const handleCreateNote = async () => {
     const note = await createNewNote()
@@ -52,7 +55,7 @@ export function Header({ children }: HeaderProps) {
             </TooltipContent>
           </Tooltip>
         ) : null}
-        
+
         <nav className="flex items-center gap-1 text-sm text-muted-foreground">
           <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8">
             <Home className="h-4 w-4" />
@@ -63,6 +66,9 @@ export function Header({ children }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 md:gap-2">
+        {/* Sync Status Indicator */}
+        <SyncStatus onSyncNow={syncNow} />
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="outline" size="sm" className="h-9 md:h-8 gap-1 px-2 md:px-3">
@@ -77,8 +83,8 @@ export function Header({ children }: HeaderProps) {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button 
-              size="sm" 
+            <Button
+              size="sm"
               className="h-9 md:h-8 gap-1 px-2 md:px-3"
               onClick={handleCreateNote}
             >

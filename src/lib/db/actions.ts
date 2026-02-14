@@ -222,6 +222,48 @@ export async function getNotesByTag(tag: string): Promise<Note[]> {
     .all()
 }
 
+// Get all note links
+export async function getAllNoteLinks(): Promise<NoteLink[]> {
+  return db.select().from(noteLinks).all()
+}
+
+// Create note link
+export async function createNoteLink(data: {
+  sourceId: string
+  targetId: string
+  linkType?: string
+}): Promise<NoteLink> {
+  const now = new Date()
+  const id = generateId()
+
+  const link = {
+    id,
+    sourceId: data.sourceId,
+    targetId: data.targetId,
+    linkType: data.linkType || 'wiki',
+    createdAt: now,
+  }
+
+  db.insert(noteLinks).values(link).run()
+  return db.select().from(noteLinks).where(eq(noteLinks.id, id)).get() as Promise<NoteLink>
+}
+
+// Delete note links for a source note
+export async function deleteNoteLinksBySource(sourceId: string): Promise<boolean> {
+  const result = db.delete(noteLinks).where(eq(noteLinks.sourceId, sourceId)).run()
+  return result.changes > 0
+}
+
+// Get links for a specific note (outgoing)
+export async function getNoteLinks(sourceId: string): Promise<NoteLink[]> {
+  return db.select().from(noteLinks).where(eq(noteLinks.sourceId, sourceId)).all()
+}
+
+// Get backlinks for a specific note (incoming)
+export async function getNoteBacklinks(targetId: string): Promise<NoteLink[]> {
+  return db.select().from(noteLinks).where(eq(noteLinks.targetId, targetId)).all()
+}
+
 // Helper: Strip HTML
 function stripHtml(html: string): string {
   return html

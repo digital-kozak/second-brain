@@ -1,5 +1,6 @@
 'use client'
 
+import { useMemo } from 'react'
 import { diffLines, Change } from 'diff'
 import { cn } from '@/lib/utils'
 
@@ -49,7 +50,8 @@ export function DiffViewer({
   newLabel = 'Notion',
   className,
 }: DiffViewerProps) {
-  const diff = diffLines(oldContent, newContent)
+  // Memoize diff calculation for performance
+  const diff = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent])
 
   return (
     <div className={cn('border rounded-lg overflow-hidden', className)}>
@@ -82,7 +84,7 @@ export function DiffViewer({
                 key={index}
                 className={cn(
                   'px-2 py-0.5',
-                  part.added && 'bg-green-100 dark:bg-green-90/30 text-green-900 dark:text-green-100'
+                  part.added && 'bg-green-100 dark:bg-green-900/30 text-green-900 dark:text-green-100'
                 )}
               >
                 <pre className="whitespace-pre-wrap font-mono text-sm">
@@ -102,7 +104,8 @@ export function InlineDiffViewer({
   newContent,
   className,
 }: Omit<DiffViewerProps, 'oldLabel' | 'newLabel'>) {
-  const diff = diffLines(oldContent, newContent)
+  // Memoize diff calculation for performance
+  const diff = useMemo(() => diffLines(oldContent, newContent), [oldContent, newContent])
 
   return (
     <div className={cn('border rounded-lg overflow-hidden', className)}>
@@ -123,7 +126,8 @@ export function TextDiff({
   newText: string
   className?: string
 }) {
-  const diff = diffLines(oldText, newText)
+  // Memoize diff calculation for performance
+  const diff = useMemo(() => diffLines(oldText, newText), [oldText, newText])
 
   return (
     <div className={className}>

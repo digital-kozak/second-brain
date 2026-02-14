@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback } from 'react'
+import DOMPurify from 'dompurify'
 import {
   Dialog,
   DialogContent,
@@ -205,7 +206,7 @@ export function ConflictResolver({
                   <div
                     className="prose prose-sm dark:prose-invert max-w-none"
                     dangerouslySetInnerHTML={{
-                      __html: selectedConflict.conflictData.localVersion.content,
+                      __html: DOMPurify.sanitize(selectedConflict.conflictData.localVersion.content),
                     }}
                   />
                 </ScrollArea>
@@ -222,7 +223,7 @@ export function ConflictResolver({
                   <div
                     className="prose prose-sm dark:prose-invert max-w-none"
                     dangerouslySetInnerHTML={{
-                      __html: selectedConflict.conflictData.notionVersion.content,
+                      __html: DOMPurify.sanitize(selectedConflict.conflictData.notionVersion.content),
                     }}
                   />
                 </ScrollArea>

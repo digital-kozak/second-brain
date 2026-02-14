@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDistanceToNow } from 'date-fns'
+import { GraphView } from '@/components/graph/GraphView'
 
 interface NavItem {
   id: SidebarView
@@ -172,7 +173,7 @@ export function SidebarContent({ view: viewProp, onNavigate }: SidebarContentPro
     case 'search':
       return <SearchView onNavigate={onNavigate} />
     case 'graph':
-      return <GraphView />
+      return <GraphViewTab />
     case 'tasks':
       return <TasksView />
     default:
@@ -431,33 +432,10 @@ function SearchView({ onNavigate }: SearchViewProps) {
   )
 }
 
-function GraphView() {
-  const { notes } = useNotesStore()
-  
+function GraphViewTab() {
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Visualize your knowledge connections.
-      </p>
-      <div className="aspect-square rounded-md border bg-background flex items-center justify-center">
-        <div className="text-center">
-          <GitGraph className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-          <p className="text-xs text-muted-foreground">Graph view coming in Phase 2</p>
-        </div>
-      </div>
-      <div className="space-y-1">
-        <p className="text-xs font-medium text-muted-foreground">Stats</p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-md border p-2">
-            <p className="text-lg font-semibold">{notes.length}</p>
-            <p className="text-xs text-muted-foreground">Notes</p>
-          </div>
-          <div className="rounded-md border p-2">
-            <p className="text-lg font-semibold">--</p>
-            <p className="text-xs text-muted-foreground">Links</p>
-          </div>
-        </div>
-      </div>
+    <div className="h-[calc(100vh-180px)] -mx-4 -mb-4">
+      <GraphView />
     </div>
   )
 }

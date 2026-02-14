@@ -22,9 +22,7 @@ import {
   Code,
   Heading1,
   Heading2,
-  Save
 } from 'lucide-react'
-import { getAllNotes } from '@/lib/db/queries'
 
 export function Editor() {
   const { 
@@ -99,7 +97,7 @@ export function Editor() {
     editorProps: {
       attributes: {
         class:
-          'prose prose-lg max-w-none focus:outline-none min-h-[400px] px-4 py-4',
+          'prose prose-sm sm:prose-base lg:prose-lg max-w-none focus:outline-none min-h-[400px] px-4 py-4 text-base',
       },
     },
     onUpdate: ({ editor }) => {
@@ -139,18 +137,19 @@ export function Editor() {
   return (
     <div className="h-full flex flex-col">
       {/* Title Bar */}
-      <div className="border-b px-6 py-4">
+      <div className="border-b px-4 md:px-6 py-3 md:py-4">
         <Input
           value={selectedNote.title}
           onChange={(e) => handleTitleChange(e.target.value)}
-          className="text-2xl font-bold border-0 bg-transparent px-0 focus-visible:ring-0 placeholder:text-muted-foreground"
+          className="text-xl md:text-2xl font-bold border-0 bg-transparent px-0 focus-visible:ring-0 placeholder:text-muted-foreground"
           placeholder="Untitled Note"
+          style={{ fontSize: '16px', minHeight: '44px' }}
         />
-        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 md:gap-4 mt-2 text-xs text-muted-foreground">
           <span>
             Created: {new Date(selectedNote.createdAt).toLocaleDateString()}
           </span>
-          <span>
+          <span className="hidden sm:inline">
             Updated: {new Date(selectedNote.updatedAt).toLocaleString()}
           </span>
           {selectedNote.type !== 'note' && (
@@ -161,8 +160,8 @@ export function Editor() {
         </div>
       </div>
       
-      {/* Toolbar */}
-      <div className="border-b px-6 py-2 flex items-center gap-1">
+      {/* Toolbar - responsive with overflow scroll */}
+      <div className="border-b px-4 md:px-6 py-2 flex items-center gap-1 overflow-x-auto">
         <ToolbarButton 
           icon={Bold} 
           onClick={() => editor?.chain().focus().toggleBold().run()}
@@ -173,7 +172,7 @@ export function Editor() {
           onClick={() => editor?.chain().focus().toggleItalic().run()}
           isActive={editor?.isActive('italic')}
         />
-        <div className="w-px h-6 bg-border mx-1" />
+        <div className="w-px h-6 bg-border mx-1 shrink-0" />
         <ToolbarButton 
           icon={Heading1} 
           onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
@@ -184,7 +183,7 @@ export function Editor() {
           onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
           isActive={editor?.isActive('heading', { level: 2 })}
         />
-        <div className="w-px h-6 bg-border mx-1" />
+        <div className="w-px h-6 bg-border mx-1 shrink-0" />
         <ToolbarButton 
           icon={List} 
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
@@ -195,7 +194,7 @@ export function Editor() {
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
           isActive={editor?.isActive('orderedList')}
         />
-        <div className="w-px h-6 bg-border mx-1" />
+        <div className="w-px h-6 bg-border mx-1 shrink-0" />
         <ToolbarButton 
           icon={Quote} 
           onClick={() => editor?.chain().focus().toggleBlockquote().run()}
@@ -208,7 +207,7 @@ export function Editor() {
         />
         
         <div className="flex-1" />
-        <span className="text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground whitespace-nowrap">
           Type [[ for wiki-links
         </span>
       </div>
@@ -277,6 +276,11 @@ export function Editor() {
         .prose pre {
           background-color: hsl(var(--muted));
         }
+        
+        /* iOS touch improvements */
+        .prose * {
+          -webkit-overflow-scrolling: touch;
+        }
       `}</style>
     </div>
   )
@@ -295,7 +299,7 @@ function ToolbarButton({
     <Button
       variant="ghost"
       size="icon"
-      className={`h-8 w-8 ${isActive ? 'bg-muted' : ''}`}
+      className={`h-9 w-9 md:h-8 md:w-8 shrink-0 ${isActive ? 'bg-muted' : ''}`}
       onClick={onClick}
     >
       <Icon className="h-4 w-4" />

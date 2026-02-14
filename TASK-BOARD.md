@@ -11,6 +11,7 @@
 | TASK-009 | Sidebar layout + theming | dev-frontend-kimi | ✅ Done |
 | TASK-010 | FlexSearch + tag extraction | dev-frontend-kimi | ✅ Done |
 | TASK-011 | Notion OAuth + sync (Chunk 1) | dev-backend-kimi | ✅ Done |
+| TASK-013 | Token persistence (encrypted SQLite) | dev-backend-kimi | ✅ Done |
 
 ### Ready for Development 📋
 

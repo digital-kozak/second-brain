@@ -15,14 +15,27 @@ import {
   ChevronRight,
   Home,
 } from 'lucide-react'
+import { useNotesStore } from '@/stores/notes'
 
-export function Header() {
+interface HeaderProps {
+  children?: React.ReactNode
+}
+
+export function Header({ children }: HeaderProps) {
   const { isOpen, open } = useSidebarStore()
+  const { createNewNote, selectNote } = useNotesStore()
+
+  const handleCreateNote = async () => {
+    const note = await createNewNote()
+    if (note) selectNote(note.id)
+  }
 
   return (
     <header className="flex h-14 items-center justify-between border-b bg-background px-4">
       <div className="flex items-center gap-2">
-        {!isOpen && (
+        {children ? (
+          children
+        ) : !isOpen ? (
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -38,22 +51,22 @@ export function Header() {
               <p>Open Sidebar (Ctrl+B)</p>
             </TooltipContent>
           </Tooltip>
-        )}
+        ) : null}
         
         <nav className="flex items-center gap-1 text-sm text-muted-foreground">
-          <Button variant="ghost" size="icon" className="h-7 w-7">
+          <Button variant="ghost" size="icon" className="h-7 w-7 md:h-8 md:w-8">
             <Home className="h-4 w-4" />
           </Button>
-          <ChevronRight className="h-4 w-4" />
-          <span className="font-medium text-foreground">Untitled Note</span>
+          <ChevronRight className="h-4 w-4 hidden sm:block" />
+          <span className="font-medium text-foreground hidden sm:inline">Untitled Note</span>
         </nav>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1 md:gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="outline" size="sm" className="h-8 gap-1">
-              <Share className="h-3.5 w-3.5" />
+            <Button variant="outline" size="sm" className="h-9 md:h-8 gap-1 px-2 md:px-3">
+              <Share className="h-4 w-4" />
               <span className="hidden sm:inline">Share</span>
             </Button>
           </TooltipTrigger>
@@ -64,8 +77,12 @@ export function Header() {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button size="sm" className="h-8 gap-1">
-              <Plus className="h-3.5 w-3.5" />
+            <Button 
+              size="sm" 
+              className="h-9 md:h-8 gap-1 px-2 md:px-3"
+              onClick={handleCreateNote}
+            >
+              <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">New Note</span>
             </Button>
           </TooltipTrigger>
@@ -76,7 +93,7 @@ export function Header() {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-8 w-8">
+            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </TooltipTrigger>

@@ -1,14 +1,21 @@
 'use client'
 
-import { useEffect, useCallback } from 'react'
+import { useEffect, useCallback, useState } from 'react'
 import { useSidebarStore } from '@/stores/sidebar'
-import { Sidebar } from './Sidebar'
+import { Sidebar, SidebarContent } from './Sidebar'
 import { Header } from './Header'
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from '@/components/ui/resizable'
+import {
+  Sheet,
+  SheetContent,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
+import { Menu } from 'lucide-react'
 
 interface AppLayoutProps {
   children: React.ReactNode
@@ -16,6 +23,19 @@ interface AppLayoutProps {
 
 export function AppLayout({ children }: AppLayoutProps) {
   const { isOpen, setWidth, toggle } = useSidebarStore()
+  const [isMobile, setIsMobile] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+
+  // Mobile detection with resize listener
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768)
+    }
+    
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
 
   // Keyboard shortcut: Cmd/Ctrl+B to toggle sidebar
   const handleKeyDown = useCallback(
@@ -33,6 +53,37 @@ export function AppLayout({ children }: AppLayoutProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
+  // Close sheet when a note is selected (mobile)
+  const handleNoteNavigate = () => {
+    setSheetOpen(false)
+  }
+
+  // Mobile layout with Sheet drawer
+  if (isMobile) {
+    return (
+      <div className="h-screen w-full overflow-hidden bg-background">
+        <div className="flex h-full flex-col">
+          <Header>
+            <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-[280px] p-0 sm:w-[320px]">
+                <div className="flex h-full flex-col">
+                  <SidebarContent onNavigate={handleNoteNavigate} />
+                </div>
+              </SheetContent>
+            </Sheet>
+          </Header>
+          <main className="flex-1 overflow-hidden">{children}</main>
+        </div>
+      </div>
+    )
+  }
+
+  // Desktop layout with ResizablePanel
   return (
     <div className="h-screen w-full overflow-hidden bg-background">
       {isOpen ? (

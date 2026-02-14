@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { 
   Dialog, 
@@ -25,11 +25,17 @@ import {
   syncAllFromNotion,
   disconnectNotion 
 } from '@/lib/notion/auth'
+import { ConflictBadge, useConflictCount } from '@/components/conflict/ConflictBadge'
+import { ConflictResolver } from '@/components/conflict/ConflictResolver'
+import { CompactConflictList } from '@/components/conflict/ConflictList'
+import { getPendingConflicts, ConflictRecord } from '@/lib/notion/conflicts'
 
 export function NotionSyncButton() {
   const [isConnected, setIsConnected] = useState<boolean | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
+  const [showConflictResolver, setShowConflictResolver] = useState(false)
+  const [conflicts, setConflicts] = useState<ConflictRecord[]>([])
   const [lastSync, setLastSync] = useState<Date | null>(null)
   const [importResult, setImportResult] = useState<{
     imported: number
@@ -37,6 +43,8 @@ export function NotionSyncButton() {
     skipped: number
     errors: string[]
   } | null>(null)
+  
+  const { count: conflictCount, refresh: refreshConflictCount } = useConflictCount()
 
   useEffect(() => {
     checkConnection()
@@ -46,6 +54,15 @@ export function NotionSyncButton() {
     const connected = await checkNotionConnection()
     setIsConnected(connected)
   }
+  
+  const loadConflicts = useCallback(async () => {
+    try {
+      const pendingConflicts = await getPendingConflicts()
+      setConflicts(pendingConflicts)
+    } catch (error) {
+      console.error('Failed to load conflicts:', error)
+    }
+  }, [])
 
   const handleConnect = async () => {
     await initiateNotionAuth()
@@ -60,6 +77,7 @@ export function NotionSyncButton() {
         console.error('Sync errors:', result.errors)
       }
       setLastSync(new Date())
+      await refreshConflictCount()
     } finally {
       setIsSyncing(false)
     }
@@ -75,6 +93,7 @@ export function NotionSyncButton() {
         console.error('Import errors:', result.errors)
       }
       setLastSync(new Date())
+      await refreshConflictCount()
     } finally {
       setIsSyncing(false)
     }
@@ -84,6 +103,16 @@ export function NotionSyncButton() {
     await disconnectNotion()
     setIsConnected(false)
   }
+  
+  const handleOpenConflictResolver = async () => {
+    await loadConflicts()
+    setShowConflictResolver(true)
+  }
+  
+  const handleConflictResolved = useCallback(async () => {
+    await refreshConflictCount()
+    await loadConflicts()
+  }, [refreshConflictCount, loadConflicts])
 
   if (isConnected === null) {
     return (
@@ -98,7 +127,7 @@ export function NotionSyncButton() {
       <Button 
         variant="ghost" 
         size="icon" 
-        className="h-8 w-8"
+        className="h-8 w-8 relative"
         onClick={() => setShowDialog(true)}
       >
         {isConnected ? (
@@ -106,6 +135,7 @@ export function NotionSyncButton() {
         ) : (
           <CloudOff className="h-4 w-4 text-muted-foreground" />
         )}
+        <ConflictBadge />
       </Button>
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
@@ -124,6 +154,15 @@ export function NotionSyncButton() {
                   <CheckCircle className="h-4 w-4 text-green-500" />
                   <span>Connected to Notion</span>
                 </div>
+                
+                {/* Conflict Alert */}
+                <CompactConflictList 
+                  count={conflictCount} 
+                  onClick={() => {
+                    setShowDialog(false)
+                    handleOpenConflictResolver()
+                  }} 
+                />
                 
                 {lastSync && (
                   <p className="text-xs text-muted-foreground">
@@ -212,6 +251,13 @@ export function NotionSyncButton() {
           </div>
         </DialogContent>
       </Dialog>
+      
+      <ConflictResolver
+        conflicts={conflicts}
+        open={showConflictResolver}
+        onOpenChange={setShowConflictResolver}
+        onResolved={handleConflictResolved}
+      />
     </>
   )
 }

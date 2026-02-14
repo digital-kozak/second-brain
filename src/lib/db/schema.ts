@@ -73,3 +73,12 @@ export const usageLogs = sqliteTable('usage_logs', {
   costUsd: real('cost_usd').notNull(),
   timestamp: integer('timestamp', { mode: 'timestamp' }).notNull(),
 })
+
+// SETTINGS - Encrypted key-value storage for sensitive data (e.g., OAuth tokens)
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(), // encrypted value
+  iv: text('iv').notNull(),       // initialization vector for AES-GCM
+  tag: text('tag').notNull(),     // authentication tag for AES-GCM
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+})

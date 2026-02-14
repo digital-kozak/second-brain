@@ -15,7 +15,8 @@ import {
   RefreshCw, 
   CheckCircle, 
   AlertCircle,
-  Loader2
+  Loader2,
+  ArrowDownToLine
 } from 'lucide-react'
 import { 
   checkNotionConnection, 
@@ -30,6 +31,12 @@ export function NotionSyncButton() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [showDialog, setShowDialog] = useState(false)
   const [lastSync, setLastSync] = useState<Date | null>(null)
+  const [importResult, setImportResult] = useState<{
+    imported: number
+    updated: number
+    skipped: number
+    errors: string[]
+  } | null>(null)
 
   useEffect(() => {
     checkConnection()
@@ -46,6 +53,7 @@ export function NotionSyncButton() {
 
   const handleSyncToNotion = async () => {
     setIsSyncing(true)
+    setImportResult(null)
     try {
       const result = await syncAllToNotion()
       if (result.failed > 0) {
@@ -59,8 +67,10 @@ export function NotionSyncButton() {
 
   const handleSyncFromNotion = async () => {
     setIsSyncing(true)
+    setImportResult(null)
     try {
       const result = await syncAllFromNotion()
+      setImportResult(result)
       if (result.errors.length > 0) {
         console.error('Import errors:', result.errors)
       }
@@ -145,11 +155,35 @@ export function NotionSyncButton() {
                     {isSyncing ? (
                       <Loader2 className="h-4 w-4 animate-spin mr-2" />
                     ) : (
-                      <DownloadIcon className="h-4 w-4 mr-2" />
+                      <ArrowDownToLine className="h-4 w-4 mr-2" />
                     )}
                     Import
                   </Button>
                 </div>
+
+                {/* Import Results */}
+                {importResult && (
+                  <div className="bg-muted rounded-lg p-3 text-sm space-y-1">
+                    <div className="font-medium">Import Results</div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>New notes imported:</span>
+                      <span className="font-medium text-green-600">{importResult.imported}</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Existing notes updated:</span>
+                      <span className="font-medium text-blue-600">{importResult.updated}</span>
+                    </div>
+                    <div className="flex justify-between text-muted-foreground">
+                      <span>Skipped (up to date):</span>
+                      <span className="font-medium">{importResult.skipped}</span>
+                    </div>
+                    {importResult.errors.length > 0 && (
+                      <div className="text-red-500 text-xs mt-2">
+                        {importResult.errors.length} error(s) - check console
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <Button 
                   variant="ghost" 
@@ -179,24 +213,5 @@ export function NotionSyncButton() {
         </DialogContent>
       </Dialog>
     </>
-  )
-}
-
-function DownloadIcon({ className }: { className?: string }) {
-  return (
-    <svg 
-      className={className}
-      xmlns="http://www.w3.org/2000/svg" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round"
-    >
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
   )
 }

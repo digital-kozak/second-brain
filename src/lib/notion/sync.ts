@@ -1,8 +1,9 @@
 import { Client } from '@notionhq/client'
 import { db } from '@/lib/db'
-import { syncState } from '@/lib/db/schema'
+import { syncState, notes } from '@/lib/db/schema'
 import { eq } from 'drizzle-orm'
-import type { Note } from '@/lib/db/actions'
+import { createNoteFromNotion as dbCreateNoteFromNotion, updateNoteFromNotion as dbUpdateNoteFromNotion, type Note } from '@/lib/db/actions'
+import crypto from 'crypto'
 
 // Notion client (initialized with token when available)
 let notionClient: Client | null = null
@@ -22,17 +23,15 @@ export function getNotionClient(): Client {
   return notionClient
 }
 
+export function resetNotionClient(): void {
+  notionClient = null
+}
+
 // Check if Notion is connected
 export async function isNotionConnected(): Promise<boolean> {
-  const token = process.env.NOTION_TOKEN || process.env.NEXT_PUBLIC_NOTION_TOKEN
-  if (!token) return false
-  
+  if (!notionClient) return false
   try {
-    if (!notionClient) {
-      initNotionClient(token)
-    }
-    // Test the connection
-    await notionClient!.users.me({})
+    await notionClient.users.me({})
     return true
   } catch {
     return false
@@ -42,17 +41,15 @@ export async function isNotionConnected(): Promise<boolean> {
 // Sync a note to Notion
 export async function syncNoteToNotion(note: Note): Promise<string | null> {
   const client = getNotionClient()
-  
+
   try {
-    // Check if already synced
     const existingSync = await db
       .select()
       .from(syncState)
       .where(eq(syncState.localId, note.id))
       .get()
-    
+
     if (existingSync?.notionId) {
-      // Update existing page
       const response = await client.pages.update({
         page_id: existingSync.notionId,
         properties: {
@@ -66,20 +63,19 @@ export async function syncNoteToNotion(note: Note): Promise<string | null> {
             select: { name: note.type },
           },
           'Tags': {
-            multi_select: note.tags 
+            multi_select: note.tags
               ? JSON.parse(note.tags).map((t: string) => ({ name: t }))
               : [],
           },
         },
       })
-      
+
       await updateSyncState(note.id, response.id, 'synced')
       return response.id
     } else {
-      // Create new page
       const databaseId = process.env.NOTION_DATABASE_ID
       if (!databaseId) throw new Error('NOTION_DATABASE_ID not set')
-      
+
       const response = await client.pages.create({
         parent: { database_id: databaseId },
         properties: {
@@ -93,13 +89,13 @@ export async function syncNoteToNotion(note: Note): Promise<string | null> {
             select: { name: note.type },
           },
           'Tags': {
-            multi_select: note.tags 
+            multi_select: note.tags
               ? JSON.parse(note.tags).map((t: string) => ({ name: t }))
               : [],
           },
         },
       })
-      
+
       await updateSyncState(note.id, response.id, 'synced')
       return response.id
     }
@@ -110,49 +106,12 @@ export async function syncNoteToNotion(note: Note): Promise<string | null> {
   }
 }
 
-// Fetch notes from Notion - simplified for Phase 1.2 Chunk 1
-// TODO: Implement full bidirectional sync in next chunk
-export async function syncNotesFromNotion(): Promise<Note[]> {
-  // Placeholder - bidirectional sync requires more complex logic
-  // to handle conflicts and duplicates
-  console.log('Bidirectional sync coming in next chunk')
-  return []
-}
-
-// Update sync state
-async function updateSyncState(
-  localId: string,
-  notionId: string | null,
-  status: 'synced' | 'pending' | 'conflict' | 'failed',
-  error?: string
-) {
-  const existing = await db
-    .select()
-    .from(syncState)
-    .where(eq(syncState.localId, localId))
-    .get()
-  
-  if (existing) {
-    await db
-      .update(syncState)
-      .set({
-        syncStatus: status,
-        notionId: notionId || existing.notionId,
-        lastSyncAt: new Date(),
-        conflictData: error || null,
-      })
-      .where(eq(syncState.id, existing.id))
-  } else {
-    await db.insert(syncState).values({
-      id: crypto.randomUUID(),
-      entityType: 'note',
-      localId,
-      notionId,
-      syncStatus: status,
-      lastSyncAt: new Date(),
-      conflictData: error || null,
-    })
-  }
+// Result type for import operation
+export interface ImportResult {
+  imported: number
+  updated: number
+  skipped: number
+  errors: string[]
 }
 
 // Helper types for Notion properties
@@ -163,7 +122,6 @@ interface NotionProperty {
   multi_select?: Array<{ name?: string }>
 }
 
-// Helper functions for extracting Notion properties
 function extractTitle(property: NotionProperty | undefined): string {
   if (property?.title?.[0]?.text?.content) {
     return property.title[0].text.content
@@ -186,10 +144,191 @@ function extractMultiSelect(property: NotionProperty | undefined): string[] {
   return property?.multi_select?.map((tag) => tag.name || '').filter(Boolean) || []
 }
 
+// Fetch notes from Notion and sync to local
+export async function syncNotesFromNotion(): Promise<ImportResult> {
+  const client = getNotionClient()
+  const databaseId = process.env.NOTION_DATABASE_ID
+
+  if (!databaseId) {
+    throw new Error('NOTION_DATABASE_ID not set')
+  }
+
+  const result: ImportResult = {
+    imported: 0,
+    updated: 0,
+    skipped: 0,
+    errors: [],
+  }
+
+  try {
+    const notionPages = await client.databases.query({
+      database_id: databaseId,
+    })
+
+    for (const page of notionPages.results) {
+      try {
+        const pageObj = page as {
+          id: string
+          last_edited_time: string
+          properties: Record<string, NotionProperty>
+        }
+
+        const notionId = pageObj.id
+        const notionUpdatedAt = new Date(pageObj.last_edited_time)
+
+        const title = extractTitle(pageObj.properties.Name)
+        const contentPlain = extractRichText(pageObj.properties.Content)
+        const type = (extractSelect(pageObj.properties.Type) as 'note' | 'journal' | 'concept') || 'note'
+        const tags = extractMultiSelect(pageObj.properties.Tags)
+
+        // Check for existing sync state by notionId
+        const existingSync = await db
+          .select()
+          .from(syncState)
+          .where(eq(syncState.notionId, notionId))
+          .get()
+
+        if (!existingSync) {
+          // Check for duplicate by title
+          const existingNoteByTitle = await db
+            .select()
+            .from(notes)
+            .where(eq(notes.title, title))
+            .get()
+
+          if (existingNoteByTitle && !existingNoteByTitle.notionId) {
+            // Link existing local note to Notion and update if needed
+            if (notionUpdatedAt > existingNoteByTitle.updatedAt) {
+              await dbUpdateNoteFromNotion(existingNoteByTitle.id, {
+                title,
+                content: `<p>${contentPlain}</p>`,
+                contentPlain,
+                type,
+                tags,
+              })
+              await createSyncState(existingNoteByTitle.id, notionId, notionUpdatedAt, 'synced')
+              result.updated++
+            } else {
+              await createSyncState(existingNoteByTitle.id, notionId, notionUpdatedAt, 'synced')
+              result.skipped++
+            }
+          } else {
+            // Create new note from Notion
+            const newNote = await dbCreateNoteFromNotion({
+              title,
+              content: `<p>${contentPlain}</p>`,
+              contentPlain,
+              type,
+              tags,
+              notionId,
+            })
+
+            if (newNote) {
+              await createSyncState(newNote.id, notionId, notionUpdatedAt, 'synced')
+              result.imported++
+            }
+          }
+        } else {
+          // Existing sync - check for updates
+          const localNote = await db
+            .select()
+            .from(notes)
+            .where(eq(notes.id, existingSync.localId))
+            .get()
+
+          if (localNote) {
+            if (notionUpdatedAt > localNote.updatedAt) {
+              await dbUpdateNoteFromNotion(localNote.id, {
+                title,
+                content: `<p>${contentPlain}</p>`,
+                contentPlain,
+                type,
+                tags,
+              })
+              await updateSyncState(localNote.id, notionId, 'synced', undefined, notionUpdatedAt)
+              result.updated++
+            } else {
+              result.skipped++
+            }
+          }
+        }
+      } catch (pageError) {
+        const errorMsg = pageError instanceof Error ? pageError.message : 'Unknown error'
+        result.errors.push(`Failed to import page: ${errorMsg}`)
+        console.error('Failed to import Notion page:', pageError)
+      }
+    }
+
+    return result
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+    result.errors.push(`Sync failed: ${errorMsg}`)
+    console.error('Failed to sync from Notion:', error)
+    return result
+  }
+}
+
+// Create sync state for imported note
+async function createSyncState(
+  localId: string,
+  notionId: string,
+  notionUpdatedAt: Date,
+  status: 'synced' | 'pending' | 'conflict' | 'failed'
+): Promise<void> {
+  await db.insert(syncState).values({
+    id: crypto.randomUUID(),
+    entityType: 'note',
+    localId,
+    notionId,
+    notionUpdatedAt,
+    syncStatus: status,
+    lastSyncAt: new Date(),
+  })
+}
+
+// Update sync state
+async function updateSyncState(
+  localId: string,
+  notionId: string | null,
+  status: 'synced' | 'pending' | 'conflict' | 'failed',
+  error?: string,
+  notionUpdatedAt?: Date
+) {
+  const existing = await db
+    .select()
+    .from(syncState)
+    .where(eq(syncState.localId, localId))
+    .get()
+
+  if (existing) {
+    await db
+      .update(syncState)
+      .set({
+        syncStatus: status,
+        notionId: notionId || existing.notionId,
+        lastSyncAt: new Date(),
+        conflictData: error || null,
+        ...(notionUpdatedAt && { notionUpdatedAt }),
+      })
+      .where(eq(syncState.id, existing.id))
+  } else {
+    await db.insert(syncState).values({
+      id: crypto.randomUUID(),
+      entityType: 'note',
+      localId,
+      notionId,
+      syncStatus: status,
+      lastSyncAt: new Date(),
+      conflictData: error || null,
+      notionUpdatedAt: notionUpdatedAt || null,
+    })
+  }
+}
+
 // Get sync status for all notes
 export async function getSyncStatus(): Promise<SyncStatus[]> {
   const allSyncState = await db.select().from(syncState).all()
-  
+
   return allSyncState.map(state => ({
     localId: state.localId,
     notionId: state.notionId,

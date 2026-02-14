@@ -71,6 +71,60 @@ export async function createNote(data: {
   return getNoteById(id) as Promise<Note>
 }
 
+
+// Create note from Notion import
+export async function createNoteFromNotion(data: {
+  title: string
+  content: string
+  contentPlain: string
+  type: 'note' | 'journal' | 'concept'
+  tags: string[]
+  notionId: string
+}): Promise<Note> {
+  const now = new Date()
+  const id = generateId()
+
+  const note = {
+    id,
+    notionId: data.notionId,
+    title: data.title,
+    content: data.content,
+    contentPlain: data.contentPlain,
+    type: data.type,
+    tags: JSON.stringify(data.tags),
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  db.insert(notes).values(note).run()
+  return getNoteById(id) as Promise<Note>
+}
+
+// Update note from Notion import
+export async function updateNoteFromNotion(
+  id: string,
+  data: {
+    title: string
+    content: string
+    contentPlain: string
+    type: 'note' | 'journal' | 'concept'
+    tags: string[]
+  }
+): Promise<Note | undefined> {
+  const existing = await getNoteById(id)
+  if (!existing) return undefined
+
+  db.update(notes).set({
+    title: data.title,
+    content: data.content,
+    contentPlain: data.contentPlain,
+    type: data.type,
+    tags: JSON.stringify(data.tags),
+    updatedAt: new Date(),
+  }).where(eq(notes.id, id)).run()
+
+  return getNoteById(id)
+}
 // Update note
 export async function updateNote(
   id: string,

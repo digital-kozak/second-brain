@@ -15,7 +15,7 @@
     "db:seed": "tsx scripts/seed.ts"
   },
   "dependencies": {
-    "@notionhq/client": "^5.9.0",
+    "@notionhq/client": "2.2.15",
     "@tiptap/extension-link": "3.19.0",
     "@tiptap/pm": "3.19.0",
     "@tiptap/react": "3.19.0",

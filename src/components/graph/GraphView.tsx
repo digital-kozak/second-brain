@@ -35,7 +35,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const nodeTypes = { default: NoteNode }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const nodeTypes: any = { default: NoteNode }
 
 interface NodeData {
   title: string
@@ -70,12 +71,12 @@ export function GraphView() {
       setIsLoading(true)
       try {
         const links = await getAllNoteLinks()
-        const { nodes: initialNodes, edges: initialEdges } = buildGraph(
+        const { nodes: graphNodes, edges: graphEdges } = buildGraph(
           notes,
           links
         )
-        setNodes(initialNodes as unknown as Node[])
-        setEdges(initialEdges as unknown as Edge[])
+        setNodes(graphNodes as unknown as Node[])
+        setEdges(graphEdges as unknown as Edge[])
       } catch (error) {
         console.error('Failed to load graph:', error)
       } finally {
@@ -85,49 +86,47 @@ export function GraphView() {
 
     if (notes.length > 0) {
       loadGraph()
+    } else {
+      setIsLoading(false)
     }
   }, [notes, setNodes, setEdges])
 
   // Apply filters
   useEffect(() => {
-    const filteredNodes = nodes.filter((node) => {
-      const data = node.data as NodeData
-      if (data.type === 'note' && !showNotes) return false
-      if (data.type === 'journal' && !showJournals) return false
-      if (data.type === 'concept' && !showConcepts) return false
-      if (
-        searchQuery.trim() &&
-        !data.title.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-        return false
-      return true
-    })
+    if (nodes.length === 0) return
 
-    const visibleNodeIds = new Set(filteredNodes.map((n) => n.id))
+    const visibleIds = new Set<string>()
+    for (const node of nodes) {
+      const d = node.data as unknown as NodeData
+      let visible = true
+      if (d.type === 'note' && !showNotes) visible = false
+      if (d.type === 'journal' && !showJournals) visible = false
+      if (d.type === 'concept' && !showConcepts) visible = false
+      if (searchQuery.trim() && !d.title.toLowerCase().includes(searchQuery.toLowerCase())) visible = false
+      if (visible) visibleIds.add(node.id)
+    }
 
-    // Update visibility without changing the actual nodes/edges
     setNodes((prev) =>
       prev.map((node) => ({
         ...node,
-        hidden: !visibleNodeIds.has(node.id),
+        hidden: !visibleIds.has(node.id),
       }))
     )
     setEdges((prev) =>
       prev.map((edge) => ({
         ...edge,
-        hidden:
-          !visibleNodeIds.has(edge.source) ||
-          !visibleNodeIds.has(edge.target),
+        hidden: !visibleIds.has(edge.source) || !visibleIds.has(edge.target),
       }))
     )
-  }, [showNotes, showJournals, showConcepts, searchQuery, nodes, edges, setNodes, setEdges])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showNotes, showJournals, showConcepts, searchQuery])
 
   // Handle node click
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
-      const data = node.data as NodeData
-      if (data.noteId) {
-        selectNote(data.noteId)
+      const d = node.data as unknown as NodeData
+      if (d.noteId) {
+        selectNote(d.noteId)
       }
     },
     [selectNote]
@@ -143,15 +142,13 @@ export function GraphView() {
   }, [reactFlowInstance, nodes.length, isLoading])
 
   // Memoized stats
-  const stats = useMemo(() => {
-    const totalNotes = notes.length
-    const journalCount = notes.filter((n) => n.type === 'journal').length
-    const conceptCount = notes.filter((n) => n.type === 'concept').length
-    const linkCount = edges.length
-    return { totalNotes, journalCount, conceptCount, linkCount }
-  }, [notes, edges])
+  const stats = useMemo(() => ({
+    totalNotes: notes.length,
+    journalCount: notes.filter((n) => n.type === 'journal').length,
+    conceptCount: notes.filter((n) => n.type === 'concept').length,
+    linkCount: edges.length,
+  }), [notes, edges])
 
-  // Filtered counts
   const filteredCount = nodes.filter((n) => !n.hidden).length
 
   if (isLoading) {
@@ -159,7 +156,7 @@ export function GraphView() {
       <div className="w-full h-full flex items-center justify-center">
         <div className="text-center">
           <LayoutGrid className="h-8 w-8 mx-auto text-muted-foreground mb-2 animate-pulse" />
-          <p className="text-sm text-muted-foreground">Loading graph... </p>
+          <p className="text-sm text-muted-foreground">Loading graph...</p>
         </div>
       </div>
     )
@@ -226,17 +223,11 @@ export function GraphView() {
             <span className="font-medium">{stats.totalNotes}</span> notes
             {stats.linkCount > 0 && (
               <>
-                {' '}
-                • <span className="font-medium">{stats.linkCount}</span> links
+                {' '}• <span className="font-medium">{stats.linkCount}</span> links
               </>
             )}
           </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={resetFilters}
-          >
+          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={resetFilters}>
             <RotateCcw className="h-3 w-3 mr-1" />
             Reset
           </Button>
@@ -249,12 +240,8 @@ export function GraphView() {
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-center">
               <LayoutGrid className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-              <p className="text-sm text-muted-foreground">
-                No notes to visualize yet.
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Create some notes with wiki-links to see the graph.
-              </p>
+              <p className="text-sm text-muted-foreground">No notes to visualize yet.</p>
+              <p className="text-xs text-muted-foreground mt-1">Create some notes with wiki-links to see the graph.</p>
             </div>
           </div>
         ) : (
@@ -277,39 +264,23 @@ export function GraphView() {
               <MiniMap
                 className="bg-background border rounded-md shadow-sm"
                 nodeColor={(node) => {
-                  const data = node.data as NodeData
-                  if (data.type === 'journal') return '#10b981'
-                  if (data.type === 'concept') return '#f59e0b'
+                  const d = node.data as unknown as NodeData
+                  if (d.type === 'journal') return '#10b981'
+                  if (d.type === 'concept') return '#f59e0b'
                   return '#3b82f6'
                 }}
                 maskColor="rgba(0, 0, 0, 0.1)"
               />
             </ReactFlow>
 
-            {/* Zoom Controls Overlay */}
             <div className="absolute bottom-4 left-4 flex flex-col gap-1">
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8 shadow-sm"
-                onClick={() => reactFlowInstance?.zoomIn()}
-              >
+              <Button variant="secondary" size="icon" className="h-8 w-8 shadow-sm" onClick={() => reactFlowInstance?.zoomIn()}>
                 <ZoomIn className="h-4 w-4" />
               </Button>
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8 shadow-sm"
-                onClick={() => reactFlowInstance?.zoomOut()}
-              >
+              <Button variant="secondary" size="icon" className="h-8 w-8 shadow-sm" onClick={() => reactFlowInstance?.zoomOut()}>
                 <ZoomOut className="h-4 w-4" />
               </Button>
-              <Button
-                variant="secondary"
-                size="icon"
-                className="h-8 w-8 shadow-sm"
-                onClick={() => reactFlowInstance?.fitView({ padding: 0.2 })}
-              >
+              <Button variant="secondary" size="icon" className="h-8 w-8 shadow-sm" onClick={() => reactFlowInstance?.fitView({ padding: 0.2 })}>
                 <Maximize className="h-4 w-4" />
               </Button>
             </div>
@@ -329,30 +300,19 @@ interface FilterBadgeProps {
   color: string
 }
 
-function FilterBadge({
-  active,
-  onClick,
-  icon: Icon,
-  label,
-  count,
-  color,
-}: FilterBadgeProps) {
+function FilterBadge({ active, onClick, icon: Icon, label, count, color }: FilterBadgeProps) {
   return (
     <button
       onClick={onClick}
       className={cn(
         'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all',
-        active
-          ? 'bg-background border shadow-sm'
-          : 'bg-muted text-muted-foreground opacity-60'
+        active ? 'bg-background border shadow-sm' : 'bg-muted text-muted-foreground opacity-60'
       )}
     >
       <span className={cn('w-2 h-2 rounded-full', color)} />
       <Icon className="h-3 w-3" />
       <span>{label}</span>
-      <Badge variant="secondary" className="text-[10px] h-4 px-1">
-        {count}
-      </Badge>
+      <Badge variant="secondary" className="text-[10px] h-4 px-1">{count}</Badge>
     </button>
   )
 }

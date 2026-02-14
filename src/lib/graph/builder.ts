@@ -41,14 +41,16 @@ export function buildGraph(notes: Note[], links: NoteLink[]): GraphData {
     }
   })
 
-  // Create edges from links
-  const edges: GraphEdge[] = links.map((link) => ({
-    id: `${link.sourceId}-${link.targetId}`,
-    source: link.sourceId,
-    target: link.targetId,
-    type: 'smoothstep',
-    animated: true,
-  }))
+  // Create edges from links (filter out links with null source/target)
+  const edges: GraphEdge[] = links
+    .filter((link) => link.sourceId && link.targetId)
+    .map((link) => ({
+      id: `${link.sourceId}-${link.targetId}`,
+      source: link.sourceId!,
+      target: link.targetId!,
+      type: 'smoothstep',
+      animated: true,
+    }))
 
   return { nodes, edges }
 }

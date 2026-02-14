@@ -232,7 +232,7 @@ export async function createNoteLink(data: {
   sourceId: string
   targetId: string
   linkType?: string
-}): Promise<NoteLink> {
+}): Promise<NoteLink | undefined> {
   const now = new Date()
   const id = generateId()
 
@@ -245,7 +245,7 @@ export async function createNoteLink(data: {
   }
 
   db.insert(noteLinks).values(link).run()
-  return db.select().from(noteLinks).where(eq(noteLinks.id, id)).get() as Promise<NoteLink>
+  return db.select().from(noteLinks).where(eq(noteLinks.id, id)).get() || undefined
 }
 
 // Delete note links for a source note

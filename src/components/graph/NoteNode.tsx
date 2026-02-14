@@ -1,29 +1,19 @@
 'use client'
 
 import { memo } from 'react'
-import { Handle, Position, type NodeProps } from '@xyflow/react'
-import type { GraphNodeData } from '@/lib/graph/builder'
+import { Handle, Position } from '@xyflow/react'
 
-const typeColors = {
-  note: {
-    border: '#3b82f6', // blue-500
-    bg: '#eff6ff', // blue-50
-    text: '#1e40af', // blue-800
-  },
-  journal: {
-    border: '#10b981', // emerald-500
-    bg: '#ecfdf5', // emerald-50
-    text: '#065f46', // emerald-800
-  },
-  concept: {
-    border: '#f59e0b', // amber-500
-    bg: '#fffbeb', // amber-50
-    text: '#92400e', // amber-800
-  },
+const typeColors: Record<string, { border: string; bg: string; text: string }> = {
+  note: { border: '#3b82f6', bg: '#eff6ff', text: '#1e40af' },
+  journal: { border: '#10b981', bg: '#ecfdf5', text: '#065f46' },
+  concept: { border: '#f59e0b', bg: '#fffbeb', text: '#92400e' },
 }
 
-function NoteNodeComponent({ data, selected }: NodeProps<GraphNodeData>) {
-  const colors = typeColors[data.type]
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function NoteNodeComponent({ data, selected }: any) {
+  const noteType = (data?.type as string) || 'note'
+  const colors = typeColors[noteType] || typeColors.note
+  const title = (data?.title as string) || 'Untitled'
 
   return (
     <div
@@ -34,45 +24,30 @@ function NoteNodeComponent({ data, selected }: NodeProps<GraphNodeData>) {
         boxShadow: selected ? `0 0 0 3px ${colors.border}40` : undefined,
       }}
     >
-      {/* Target handle (incoming links) */}
       <Handle
         type="target"
         position={Position.Top}
-        style={{
-          width: 8,
-          height: 8,
-          backgroundColor: colors.border,
-          border: '2px solid white',
-        }}
+        style={{ width: 8, height: 8, backgroundColor: colors.border, border: '2px solid white' }}
       />
-
-      {/* Content */}
       <div className="flex flex-col gap-1">
         <p
           className="text-sm font-semibold truncate leading-tight"
           style={{ color: colors.text }}
-          title={data.title}
+          title={title}
         >
-          {data.title}
+          {title}
         </p>
         <span
           className="text-[10px] uppercase tracking-wider font-medium"
           style={{ color: colors.text, opacity: 0.7 }}
         >
-          {data.type}
+          {noteType}
         </span>
       </div>
-
-      {/* Source handle (outgoing links) */}
       <Handle
         type="source"
         position={Position.Bottom}
-        style={{
-          width: 8,
-          height: 8,
-          backgroundColor: colors.border,
-          border: '2px solid white',
-        }}
+        style={{ width: 8, height: 8, backgroundColor: colors.border, border: '2px solid white' }}
       />
     </div>
   )

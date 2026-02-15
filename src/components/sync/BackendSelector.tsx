@@ -84,6 +84,7 @@ export function BackendSelector() {
       obsidian: false,
     }
 
+    const backends = await getAvailableBackends()
     for (const backend of backends) {
       statuses[backend.type] = await checkBackendConnection(backend.type)
     }

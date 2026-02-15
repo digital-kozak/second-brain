@@ -1,18 +1,38 @@
 import { NextRequest } from 'next/server'
 import { buildRAGContext, streamChat, getSourceTitles } from '@/lib/chat/rag'
+import { chatMessageSchema } from '@/lib/validation'
+import { checkRateLimit, getClientIP } from '@/lib/rate-limit'
 
 export const runtime = 'nodejs'
 
 export async function POST(req: NextRequest) {
-  try {
-    const { message } = await req.json()
+  // Rate limiting
+  const clientIP = getClientIP(req)
+  const rateLimit = checkRateLimit(clientIP, { maxRequests: 30, windowMs: 60 * 1000 })
+  
+  if (!rateLimit.allowed) {
+    return new Response(
+      JSON.stringify({ error: 'Rate limit exceeded', resetTime: rateLimit.resetTime }),
+      { status: 429, headers: { 'Content-Type': 'application/json' } }
+    )
+  }
 
-    if (!message || typeof message !== 'string') {
+  try {
+    const body = await req.json()
+
+    // Validate input with Zod
+    const validationResult = chatMessageSchema.safeParse(body)
+    if (!validationResult.success) {
       return new Response(
-        JSON.stringify({ error: 'Message is required' }),
+        JSON.stringify({ 
+          error: 'Invalid input', 
+          details: validationResult.error.format() 
+        }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       )
     }
+
+    const { message } = validationResult.data
 
     // Build RAG context from embeddings
     const { notes, contextText } = await buildRAGContext(message)

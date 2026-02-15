@@ -5,7 +5,7 @@
 
 import { db } from '@/lib/db/index'
 import { embeddings, notes } from '@/lib/db/schema'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { generateEmbedding, isOllamaAvailable } from '@/lib/ollama/client'
 import type { Note } from '@/lib/db/actions'
 
@@ -20,6 +20,15 @@ export interface EmbeddingWithVector {
   model: string
   dimensions: number
 }
+
+// Cache for embeddings with TTL
+interface CacheEntry {
+  data: EmbeddingWithVector[]
+  timestamp: number
+}
+
+const EMBEDDINGS_CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+let embeddingsCache: CacheEntry | null = null
 
 /**
  * Calculate cosine similarity between two vectors
@@ -68,17 +77,39 @@ function parseVector(vector: Buffer | Uint8Array | number[]): number[] {
 }
 
 /**
- * Get all embeddings with parsed vectors
+ * Get all embeddings with parsed vectors (with caching)
  */
 export function getAllEmbeddingsWithVectors(): EmbeddingWithVector[] {
-  const allEmbeddings = db.select().from(embeddings).all()
+  // Check cache validity
+  const now = Date.now()
+  if (embeddingsCache && (now - embeddingsCache.timestamp) < EMBEDDINGS_CACHE_TTL) {
+    return embeddingsCache.data
+  }
+
+  // Fetch from database with LIMIT 100
+  const allEmbeddings = db.select().from(embeddings).limit(100).all()
   
-  return allEmbeddings.map(e => ({
+  const result = allEmbeddings.map(e => ({
     noteId: e.noteId,
     vector: parseVector(e.vector as Buffer),
     model: e.model,
     dimensions: e.dimensions,
   }))
+
+  // Update cache
+  embeddingsCache = {
+    data: result,
+    timestamp: now,
+  }
+  
+  return result
+}
+
+/**
+ * Clear embeddings cache (call when embeddings are modified)
+ */
+export function clearEmbeddingsCache(): void {
+  embeddingsCache = null
 }
 
 /**
@@ -89,7 +120,7 @@ export function getEmbeddingsForNotes(noteIds: string[]): EmbeddingWithVector[] 
   
   // For multiple note IDs, we filter in memory
   // since Drizzle's SQLite driver has limited IN clause support
-  const allEmbeddings = db.select().from(embeddings).all()
+  const allEmbeddings = db.select().from(embeddings).limit(100).all()
   const idSet = new Set(noteIds)
   
   return allEmbeddings
@@ -121,7 +152,7 @@ export async function semanticSearch(
   // Generate query embedding
   const queryEmbedding = await generateEmbedding(query)
   
-  // Get all stored embeddings
+  // Get all stored embeddings (from cache or DB)
   const allEmbeddings = getAllEmbeddingsWithVectors()
   
   if (allEmbeddings.length === 0) {
@@ -140,11 +171,12 @@ export async function semanticSearch(
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
   
-  // Fetch note details
+  // Fetch note details with LIMIT 50
   const noteIds = filtered.map(s => s.noteId)
   const noteResults = db
     .select()
     .from(notes)
+    .limit(50)
     .all()
     .filter(n => noteIds.includes(n.id))
   
@@ -182,7 +214,7 @@ export async function findSimilarNotes(
   
   const sourceVector = parseVector(sourceEmbedding.vector as Buffer)
   
-  // Get all other embeddings
+  // Get all other embeddings (from cache or DB)
   const allEmbeddings = getAllEmbeddingsWithVectors().filter(e => e.noteId !== noteId)
   
   if (allEmbeddings.length === 0) {
@@ -201,11 +233,12 @@ export async function findSimilarNotes(
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
   
-  // Fetch note details
+  // Fetch note details with LIMIT 50
   const noteIds = filtered.map(s => s.noteId)
   const noteResults = db
     .select()
     .from(notes)
+    .limit(50)
     .all()
     .filter(n => noteIds.includes(n.id))
   
@@ -236,10 +269,11 @@ export async function hybridSearch(
     return semanticResults
   }
   
-  // Fall back to text search
+  // Fall back to text search with LIMIT 50
   const textResults = db
     .select()
     .from(notes)
+    .limit(50)
     .all()
     .filter(n => {
       const lowerQuery = query.toLowerCase()

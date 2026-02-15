@@ -2,7 +2,7 @@
 
 import { db } from './index'
 import { notes, noteLinks, embeddings } from './schema'
-import { eq, like, desc, and, or } from 'drizzle-orm'
+import { eq, like, desc, and, or, lt, sql } from 'drizzle-orm'
 import crypto from 'crypto'
 
 // Generate UUID
@@ -193,23 +193,26 @@ export async function getOrCreateDailyJournal(): Promise<Note> {
   })
 }
 
-// Get all tags
+// Get all tags using SQL to extract unique tags directly
 export async function getAllTags(): Promise<string[]> {
-  const allNotes = db.select({ tags: notes.tags }).from(notes).all()
-  const tagSet = new Set<string>()
+  // Use raw SQL to extract unique tags from JSON arrays
+  // This avoids loading all notes into memory
+  const result = db.run(sql`
+    SELECT DISTINCT json_each.value as tag
+    FROM notes, json_each(notes.tags)
+    WHERE notes.tags IS NOT NULL AND notes.tags != ''
+    ORDER BY tag
+  `)
   
-  for (const note of allNotes) {
-    if (note.tags) {
-      try {
-        const parsed = JSON.parse(note.tags) as string[]
-        parsed.forEach(tag => tagSet.add(tag))
-      } catch {
-        // Ignore invalid JSON
-      }
-    }
-  }
+  // Parse results - the raw query returns rows with tag values
+  const rows = db.all(sql`
+    SELECT DISTINCT json_each.value as tag
+    FROM notes, json_each(notes.tags)
+    WHERE notes.tags IS NOT NULL AND notes.tags != ''
+    ORDER BY tag
+  `) as { tag: string }[]
   
-  return Array.from(tagSet).sort()
+  return rows.map(row => row.tag).filter(Boolean)
 }
 
 // Get notes by tag
@@ -464,7 +467,7 @@ export async function getCollabSessions(noteId: string): Promise<CollabSession[]
   // Clean up stale sessions first (older than 2 minutes)
   const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000)
   db.delete(collabSessions)
-    .where(eq(collabSessions.lastSeenAt, twoMinutesAgo))
+    .where(lt(collabSessions.lastSeenAt, twoMinutesAgo))
     .run()
   
   return db
@@ -528,7 +531,7 @@ export async function cleanupStaleSessions(): Promise<number> {
   const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000)
   const result = db
     .delete(collabSessions)
-    .where(eq(collabSessions.lastSeenAt, twoMinutesAgo))
+    .where(lt(collabSessions.lastSeenAt, twoMinutesAgo))
     .run()
   return result.changes || 0
 }

@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
       addTrailingSlash: false,
       transports: ['websocket', 'polling'],
       cors: {
-        origin: '*',
+        origin: ['http://localhost:3000'],
         methods: ['GET', 'POST'],
       },
     })

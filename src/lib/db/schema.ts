@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, blob } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, blob, index } from 'drizzle-orm/sqlite-core'
 
 // NOTES - core content
 export const notes = sqliteTable('notes', {
@@ -11,7 +11,12 @@ export const notes = sqliteTable('notes', {
   tags: text('tags'),                     // JSON array of tags
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
-})
+}, (table) => ({
+  // Indexes for frequently queried columns
+  titleIdx: index('notes_title_idx').on(table.title),
+  typeIdx: index('notes_type_idx').on(table.type),
+  tagsIdx: index('notes_tags_idx').on(table.tags),
+}))
 
 // NOTE_LINKS - wiki-links and transclusions
 export const noteLinks = sqliteTable('note_links', {
@@ -20,7 +25,11 @@ export const noteLinks = sqliteTable('note_links', {
   targetId: text('target_id').references(() => notes.id, { onDelete: 'cascade' }),
   linkType: text('link_type').notNull(),  // 'wiki', 'transclusion', 'block'
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
-})
+}, (table) => ({
+  // Indexes for graph queries
+  sourceIdIdx: index('note_links_source_id_idx').on(table.sourceId),
+  targetIdIdx: index('note_links_target_id_idx').on(table.targetId),
+}))
 
 // EMBEDDINGS - vector storage for similarity search
 export const embeddings = sqliteTable('embeddings', {
@@ -29,7 +38,10 @@ export const embeddings = sqliteTable('embeddings', {
   model: text('model').notNull(),         // e.g., 'nomic-embed-text'
   dimensions: integer('dimensions').notNull(),
   createdAt: integer('created_at', { mode: 'timestamp' }),
-})
+}, (table) => ({
+  // Index for RAG queries
+  noteIdIdx: index('embeddings_note_id_idx').on(table.noteId),
+}))
 
 // SYNC_STATE - bidirectional sync tracking
 export const syncState = sqliteTable('sync_state', {
@@ -99,4 +111,7 @@ export const collabSessions = sqliteTable('collab_sessions', {
   userColor: text('user_color').notNull(),
   cursor: text('cursor'),  // JSON with cursor position
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }).notNull(),
-})
+}, (table) => ({
+  // Index for cleanup queries
+  lastSeenAtIdx: index('collab_sessions_last_seen_at_idx').on(table.lastSeenAt),
+}))

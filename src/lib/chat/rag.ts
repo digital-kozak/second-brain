@@ -5,7 +5,7 @@
 
 import { db } from '@/lib/db/index'
 import { embeddings, notes } from '@/lib/db/schema'
-import { sql, eq, desc } from 'drizzle-orm'
+import { sql, eq, desc, and, inArray } from 'drizzle-orm'
 import { generateEmbedding, isOllamaAvailable, DEFAULT_MODEL } from '@/lib/ollama/client'
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
@@ -57,10 +57,12 @@ function deserializeVector(buffer: Buffer): number[] {
 
 /**
  * Find relevant notes using cosine similarity search
+ * Optionally pre-filter by note type before loading embeddings
  */
 export async function findRelevantNotes(
   query: string,
-  limit: number = 5
+  limit: number = 5,
+  noteTypes?: ('note' | 'journal' | 'concept')[]
 ): Promise<RelevantNote[]> {
   // Check if Ollama is available
   const available = await isOllamaAvailable()
@@ -71,8 +73,8 @@ export async function findRelevantNotes(
   // Generate embedding for the query
   const queryVector = await generateEmbedding(query)
 
-  // Get all embeddings from database
-  const allEmbeddings = db
+  // Build base query with LIMIT 20
+  let baseQuery = db
     .select({
       noteId: embeddings.noteId,
       vector: embeddings.vector,
@@ -81,7 +83,23 @@ export async function findRelevantNotes(
     })
     .from(embeddings)
     .innerJoin(notes, eq(embeddings.noteId, notes.id))
-    .all()
+    .limit(20)
+
+  // Pre-filter by note type if specified
+  if (noteTypes && noteTypes.length > 0) {
+    // SQLite IN clause workaround for Drizzle
+    const conditions = noteTypes.map(type => eq(notes.type, type))
+    if (conditions.length === 1) {
+      baseQuery = baseQuery.where(conditions[0]) as typeof baseQuery
+    } else if (conditions.length > 1) {
+      // Combine with OR
+      baseQuery = baseQuery.where(
+        sql`${notes.type} IN (${sql.join(noteTypes.map(t => sql`${t}`), sql`, `)})`
+      ) as typeof baseQuery
+    }
+  }
+
+  const allEmbeddings = baseQuery.all()
 
   if (allEmbeddings.length === 0) {
     return []
@@ -138,9 +156,13 @@ export function buildContext(notes: RelevantNote[]): string {
 
 /**
  * Build RAG context from query
+ * Optionally filter by note type
  */
-export async function buildRAGContext(query: string): Promise<RAGContext> {
-  const relevantNotes = await findRelevantNotes(query, 5)
+export async function buildRAGContext(
+  query: string,
+  noteTypes?: ('note' | 'journal' | 'concept')[]
+): Promise<RAGContext> {
+  const relevantNotes = await findRelevantNotes(query, 5, noteTypes)
   const contextText = buildContext(relevantNotes)
 
   return {

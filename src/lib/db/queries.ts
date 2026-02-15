@@ -7,7 +7,7 @@ import crypto from 'crypto'
 export type Note = typeof notes.$inferSelect
 export type NewNote = typeof notes.$inferInsert
 export type NoteLink = typeof noteLinks.$inferSelect
-export type Embedding = typeof noteLinks.$inferSelect
+export type Embedding = typeof embeddings.$inferSelect
 
 // Generate UUID
 function generateId(): string {

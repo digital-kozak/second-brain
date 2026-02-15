@@ -28,7 +28,6 @@ export function Editor() {
   } = useNotesStore()
   
   const selectedNote = getSelectedNote()
-  const isLocalChange = useState(false)
 
   const editor = useEditor({
     extensions: [

@@ -16,14 +16,14 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Menu } from 'lucide-react'
+import { Menu, PanelLeftOpen } from 'lucide-react'
 
 interface AppLayoutProps {
   children: React.ReactNode
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const { isOpen, setWidth, toggle } = useSidebarStore()
+  const { isOpen, setWidth, toggle, open } = useSidebarStore()
   const [isMobile, setIsMobile] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const sidebarPanelRef = useRef<HTMLDivElement>(null)
@@ -95,45 +95,52 @@ export function AppLayout({ children }: AppLayoutProps) {
     )
   }
 
-  // Desktop layout with ResizablePanel
+  // Desktop layout - ALWAYS show sidebar but allow resizing
   return (
     <div className="h-screen w-full overflow-hidden bg-background">
-      {isOpen ? (
-        <ResizablePanelGroup 
-          direction="horizontal" 
-          className="h-full min-h-screen"
-          id="main-layout"
+      <ResizablePanelGroup 
+        direction="horizontal" 
+        className="h-full min-h-screen"
+        id="main-layout"
+      >
+        <ResizablePanel
+          defaultSize={25}
+          minSize={isOpen ? 15 : 3}
+          maxSize={50}
+          onResize={handleResize}
+          className={isOpen ? "min-w-[200px] max-w-[600px]" : "min-w-[48px] max-w-[48px]"}
+          id="sidebar-panel"
         >
-          <ResizablePanel
-            defaultSize={25}
-            minSize={15}
-            maxSize={50}
-            onResize={handleResize}
-            className="min-w-[200px] max-w-[600px]"
-            id="sidebar-panel"
-          >
-            <div ref={sidebarPanelRef} className="h-full w-full">
+          <div ref={sidebarPanelRef} className="h-full w-full relative">
+            {isOpen ? (
               <Sidebar />
-            </div>
-          </ResizablePanel>
-          <ResizableHandle withHandle className="bg-border hover:bg-primary/20" />
-          <ResizablePanel 
-            defaultSize={75}
-            minSize={50}
-            id="main-panel"
-          >
-            <div className="flex h-full flex-col">
-              <Header />
-              <main className="flex-1 overflow-hidden">{children}</main>
-            </div>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      ) : (
-        <div className="flex h-full flex-col">
-          <Header />
-          <main className="flex-1 overflow-hidden">{children}</main>
-        </div>
-      )}
+            ) : (
+              <div className="h-full w-full flex flex-col items-center pt-4 bg-sidebar border-r">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={open}
+                  className="h-8 w-8"
+                  title="Open Sidebar (Ctrl+B)"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </ResizablePanel>
+        <ResizableHandle withHandle className="bg-border hover:bg-primary/20" />
+        <ResizablePanel 
+          defaultSize={75}
+          minSize={50}
+          id="main-panel"
+        >
+          <div className="flex h-full flex-col">
+            <Header />
+            <main className="flex-1 overflow-hidden">{children}</main>
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
       <ChatPanel />
     </div>
   )

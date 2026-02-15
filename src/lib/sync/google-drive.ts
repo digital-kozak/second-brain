@@ -192,13 +192,13 @@ async function getOrCreateNotesFolder(): Promise<string> {
 /**
  * Convert note to Markdown format
  */
-function noteToMarkdown(note: Note): Promise<string> {
+async function noteToMarkdown(note: Note): Promise<string> {
   const tags = note.tags ? JSON.parse(note.tags) as string[] : []
   const tagString = tags.length > 0 ? `\n\n**Tags:** ${tags.map(t => `#${t}`).join(' ')}` : ''
   const typeString = `\n**Type:** ${note.type}`
 
   // Convert HTML content to Markdown (basic conversion)
-  const markdownContent = htmlToMarkdown(note.content)
+  const markdownContent = await htmlToMarkdown(note.content)
 
   return `---
 title: ${note.title}
@@ -356,7 +356,7 @@ export async function syncNoteToGoogleDrive(note: Note): Promise<string | null> 
       .where(eq(syncState.localId, note.id))
       .get()
 
-    const markdownContent = noteToMarkdown(note)
+    const markdownContent = await noteToMarkdown(note)
     const filename = sanitizeFilename(note.title)
 
     if (existingSync?.notionId) {

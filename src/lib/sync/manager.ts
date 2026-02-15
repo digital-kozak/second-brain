@@ -22,7 +22,6 @@ import {
   syncAllFromNotion,
   initiateNotionAuth,
   syncSingleNote as syncSingleNoteToNotion,
-  type ImportResult,
 } from '@/lib/notion/auth'
 
 import {

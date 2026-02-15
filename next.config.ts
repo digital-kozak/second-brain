@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: 'export',
-  distDir: 'dist',
+  // Note: output: 'export' removed - required for API routes and dynamic rendering
   images: {
     unoptimized: true,
   },

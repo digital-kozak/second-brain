@@ -7,6 +7,7 @@ import {
   getCollabDocument,
   saveCollabDocument,
   getCollabSessions,
+  getNoteById,
 } from '@/lib/db/actions'
 
 // In-memory store for pending updates (for HTTP polling mode)
@@ -53,6 +54,15 @@ export async function POST(req: NextRequest) {
     
     if (!noteId) {
       return NextResponse.json({ error: 'Missing noteId' }, { status: 400 })
+    }
+
+    // Validate that the note exists
+    const note = await getNoteById(noteId)
+    if (!note) {
+      return NextResponse.json(
+        { error: 'Note not found', code: 'NOTE_NOT_FOUND' },
+        { status: 404 }
+      )
     }
 
     // Handle Yjs binary update
@@ -111,8 +121,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing update or content' }, { status: 400 })
   } catch (error) {
     console.error('Error saving collab document:', error)
+    
+    // Check for specific error types
+    if (error instanceof Error) {
+      if (error.message.includes('FOREIGN KEY constraint failed')) {
+        return NextResponse.json(
+          { error: 'Note not found', code: 'NOTE_NOT_FOUND' },
+          { status: 404 }
+        )
+      }
+    }
+    
     return NextResponse.json(
-      { error: 'Failed to save document' },
+      { error: 'Failed to save document', code: 'INTERNAL_ERROR' },
       { status: 500 }
     )
   }

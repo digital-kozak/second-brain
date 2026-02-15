@@ -28,6 +28,15 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const sidebarPanelRef = useRef<HTMLDivElement>(null)
 
+  // Handle resize with accurate pixel measurement from DOM
+  const handleResize = useCallback(() => {
+    if (sidebarPanelRef.current) {
+      // Read actual pixel width from DOM to account for CSS min/max constraints
+      const pixelWidth = sidebarPanelRef.current.getBoundingClientRect().width
+      setWidth(Math.round(pixelWidth))
+    }
+  }, [setWidth])
+
   // Mobile detection with resize listener
   useEffect(() => {
     const checkMobile = () => {
@@ -95,14 +104,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             defaultSize={25}
             minSize={15}
             maxSize={40}
-            onResize={(size) => {
-              // Calculate pixel width from percentage size
-              // The panel group fills the viewport, so we use window.innerWidth
-              // as the reference for accurate pixel calculation
-              const containerWidth = window.innerWidth
-              const pixelWidth = Math.round((containerWidth * size) / 100)
-              setWidth(pixelWidth)
-            }}
+            onResize={handleResize}
             className="min-w-[200px] max-w-[500px]"
           >
             <div ref={sidebarPanelRef} className="h-full w-full">

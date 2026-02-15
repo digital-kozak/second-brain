@@ -115,13 +115,16 @@ export function Editor() {
         document: ydoc,
         field: 'content',
       }),
-      CollaborationCursor.configure({
-        provider: collab.provider || undefined,
-        user: {
-          name: userInfo.userName,
-          color: getUserColor(userInfo.userId),
-        },
-      }),
+      // Only add collaboration cursor when provider is ready
+      ...(collab.provider && userInfo.userName ? [
+        CollaborationCursor.configure({
+          provider: collab.provider,
+          user: {
+            name: userInfo.userName,
+            color: getUserColor(userInfo.userId),
+          },
+        }),
+      ] : []),
       WikiLink.configure({
         onWikiLinkClick: (title: string) => {
           const note = notes.find(n => n.title === title)

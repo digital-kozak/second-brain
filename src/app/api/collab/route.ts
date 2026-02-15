@@ -86,7 +86,15 @@ export async function GET(req: NextRequest) {
       userColor = Array.isArray(userColor) ? userColor[0] : userColor
 
       if (!noteId || !userId) {
-        socket.emit('error', { message: 'Missing noteId or userId' })
+        socket.emit('error', { message: 'Missing noteId or userId', code: 'MISSING_PARAMS' })
+        return
+      }
+
+      // Validate that the note exists
+      const note = await getNoteById(noteId)
+      if (!note) {
+        socket.emit('error', { message: 'Note not found', code: 'NOTE_NOT_FOUND' })
+        socket.disconnect()
         return
       }
 
@@ -110,8 +118,12 @@ export async function GET(req: NextRequest) {
         // Auto-save document state periodically
         const saveInterval = setInterval(async () => {
           if (ydoc) {
-            const state = Y.encodeStateAsUpdate(ydoc)
-            await saveCollabDocument(noteId, state)
+            try {
+              const state = Y.encodeStateAsUpdate(ydoc)
+              await saveCollabDocument(noteId, state)
+            } catch (error) {
+              console.error('Auto-save failed:', error)
+            }
           }
         }, 5000)
 

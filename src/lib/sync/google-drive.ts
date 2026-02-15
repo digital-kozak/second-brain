@@ -304,7 +304,7 @@ function markdownToNote(content: string, fileId: string): {
 /**
  * Basic Markdown to HTML conversion
  */
-function markdownToHtml(markdown: string): Promise<string> {
+function markdownToHtml(markdown: string): string {
   return markdown
     .replace(/^### (.*$)/gim, '<h3>$1</h3>')
     .replace(/^## (.*$)/gim, '<h2>$1</h2>')

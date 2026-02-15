@@ -18,8 +18,9 @@ export function ChatPanel() {
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    const scrollContainer = scrollRef.current?.querySelector('[data-slot="scroll-area-viewport"]')
+    if (scrollContainer) {
+      scrollContainer.scrollTop = scrollContainer.scrollHeight
     }
   }, [messages, isLoading])
 
@@ -180,8 +181,8 @@ export function ChatPanel() {
         </SheetHeader>
 
         {/* Messages Area */}
-        <ScrollArea ref={scrollRef} className="flex-1 p-4">
-          <div className="space-y-4">
+        <ScrollArea ref={scrollRef} className="flex-1 p-4 overflow-y-auto">
+          <div className="space-y-4 min-h-0">
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
                 <Bot className="mb-4 h-12 w-12 text-muted-foreground/50" />

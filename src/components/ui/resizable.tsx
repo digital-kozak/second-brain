@@ -29,14 +29,14 @@ function ResizableHandle({
   withHandle,
   className,
   ...props
-}: ResizablePrimitive.SeparatorProps & {
+}: ResizablePrimitive.PanelResizeHandleProps & {
   withHandle?: boolean
 }) {
   return (
-    <ResizablePrimitive.Separator
+    <ResizablePrimitive.PanelResizeHandle
       data-slot="resizable-handle"
       className={cn(
-        "bg-border focus-visible:ring-ring relative flex w-4 -ml-2 items-center justify-center cursor-col-resize hover:bg-primary/20 transition-colors",
+        "bg-border focus-visible:ring-ring relative flex w-4 items-center justify-center cursor-col-resize hover:bg-primary/20 transition-colors z-50",
         "after:absolute after:inset-y-0 after:left-1/2 after:w-4 after:-translate-x-1/2",
         "focus-visible:ring-1 focus-visible:ring-offset-1 focus-visible:outline-hidden",
         "aria-[orientation=horizontal]:h-4 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:-mt-2",
@@ -53,7 +53,7 @@ function ResizableHandle({
           <GripVerticalIcon className="size-4 text-muted-foreground" />
         </div>
       )}
-    </ResizablePrimitive.Separator>
+    </ResizablePrimitive.PanelResizeHandle>
   )
 }
 

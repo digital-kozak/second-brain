@@ -1,16 +1,17 @@
-import { Note } from '@/lib/db/schema'
+import { notes } from '@/lib/db/schema'
+import type { InferSelectModel } from 'drizzle-orm'
 
-export async function exportNotesToMarkdown(notes: Note[]): Promise<string> {
+export async function exportNotesToMarkdown(notesData: InferSelectModel<typeof notes>[]): Promise<string> {
   const parts: string[] = []
   
   parts.push('# Second Brain Export')
   parts.push(`Exported: ${new Date().toISOString()}`)
-  parts.push(`Total notes: ${notes.length}`)
+  parts.push(`Total notes: ${notesData.length}`)
   parts.push('')
   parts.push('---')
   parts.push('')
   
-  for (const note of notes) {
+  for (const note of notesData) {
     parts.push(`# ${note.title}`)
     parts.push('')
     parts.push(`Type: ${note.type}`)

@@ -198,7 +198,7 @@ async function noteToMarkdown(note: Note): Promise<string> {
   const typeString = `\n**Type:** ${note.type}`
 
   // Convert HTML content to Markdown (basic conversion)
-  const markdownContent = await htmlToMarkdown(note.content)
+  const markdownContent = htmlToMarkdown(note.content)
 
   return `---
 title: ${note.title}
@@ -216,7 +216,7 @@ ${markdownContent}${typeString}${tagString}
 /**
  * Basic HTML to Markdown conversion
  */
-function htmlToMarkdown(html: string): Promise<string> {
+function htmlToMarkdown(html: string): string {
   return html
     .replace(/<h1>(.*?)<\/h1>/gi, '# $1\n\n')
     .replace(/<h2>(.*?)<\/h2>/gi, '## $1\n\n')

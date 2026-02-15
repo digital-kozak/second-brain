@@ -82,3 +82,21 @@ export const settings = sqliteTable('settings', {
   tag: text('tag').notNull(),     // authentication tag for AES-GCM
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
 })
+
+// COLLAB_DOCUMENTS - Yjs document state for real-time collaboration
+export const collabDocuments = sqliteTable('collab_documents', {
+  noteId: text('note_id').references(() => notes.id, { onDelete: 'cascade' }).primaryKey(),
+  ydocState: blob('ydoc_state').notNull(),  // Yjs document state as Uint8Array
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull(),
+})
+
+// COLLAB_SESSIONS - Active collaboration sessions for awareness
+export const collabSessions = sqliteTable('collab_sessions', {
+  id: text('id').primaryKey(),
+  noteId: text('note_id').references(() => notes.id, { onDelete: 'cascade' }).notNull(),
+  userId: text('user_id').notNull(),
+  userName: text('user_name').notNull(),
+  userColor: text('user_color').notNull(),
+  cursor: text('cursor'),  // JSON with cursor position
+  lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }).notNull(),
+})

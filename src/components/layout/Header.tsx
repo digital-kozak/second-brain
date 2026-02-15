@@ -1,6 +1,7 @@
 'use client'
 
 import { useSidebarStore } from '@/stores/sidebar'
+import { useChatStore } from '@/stores/chat'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -14,9 +15,11 @@ import {
   Share,
   ChevronRight,
   Home,
+  MessageSquare,
 } from 'lucide-react'
 import { useNotesStore } from '@/stores/notes'
 import { SyncStatus } from '@/components/sync/SyncStatus'
+import { BackendSelector } from '@/components/sync/BackendSelector'
 import { useSyncPoller } from '@/lib/sync/poller'
 
 interface HeaderProps {
@@ -25,6 +28,7 @@ interface HeaderProps {
 
 export function Header({ children }: HeaderProps) {
   const { isOpen, open } = useSidebarStore()
+  const { toggle: toggleChat } = useChatStore()
   const { createNewNote, selectNote } = useNotesStore()
   const { syncNow } = useSyncPoller()
 
@@ -66,8 +70,28 @@ export function Header({ children }: HeaderProps) {
       </div>
 
       <div className="flex items-center gap-1 md:gap-2">
+        {/* Backend Selector */}
+        <BackendSelector />
+
         {/* Sync Status Indicator */}
         <SyncStatus onSyncNow={syncNow} />
+
+        {/* Chat Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-9 w-9 md:h-8 md:w-8"
+              onClick={toggleChat}
+            >
+              <MessageSquare className="h-4 w-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>AI Chat (Ask about your notes)</p>
+          </TooltipContent>
+        </Tooltip>
 
         <Tooltip>
           <TooltipTrigger asChild>

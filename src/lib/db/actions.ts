@@ -406,3 +406,129 @@ export async function generateMissingEmbeddings(
 
   return count
 }
+
+// ============================================================================
+// COLLABORATION - Server actions for Yjs real-time collaboration
+// ============================================================================
+
+import { collabDocuments, collabSessions } from './schema'
+
+export type CollabDocument = typeof collabDocuments.$inferSelect
+export type CollabSession = typeof collabSessions.$inferSelect
+
+/**
+ * Get Yjs document state for a note
+ */
+export async function getCollabDocument(noteId: string): Promise<CollabDocument | undefined> {
+  return db.select().from(collabDocuments).where(eq(collabDocuments.noteId, noteId)).get()
+}
+
+/**
+ * Save Yjs document state
+ */
+export async function saveCollabDocument(
+  noteId: string,
+  ydocState: Uint8Array
+): Promise<void> {
+  const now = new Date()
+  
+  // Convert Uint8Array to Buffer for SQLite
+  const buffer = Buffer.from(ydocState)
+  
+  // Upsert: try insert, on conflict update
+  const existing = await getCollabDocument(noteId)
+  if (existing) {
+    db.update(collabDocuments)
+      .set({ ydocState: buffer, updatedAt: now })
+      .where(eq(collabDocuments.noteId, noteId))
+      .run()
+  } else {
+    db.insert(collabDocuments)
+      .values({ noteId, ydocState: buffer, updatedAt: now })
+      .run()
+  }
+}
+
+/**
+ * Delete Yjs document state
+ */
+export async function deleteCollabDocument(noteId: string): Promise<boolean> {
+  const result = db.delete(collabDocuments).where(eq(collabDocuments.noteId, noteId)).run()
+  return result.changes > 0
+}
+
+/**
+ * Get active sessions for a note
+ */
+export async function getCollabSessions(noteId: string): Promise<CollabSession[]> {
+  // Clean up stale sessions first (older than 2 minutes)
+  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000)
+  db.delete(collabSessions)
+    .where(eq(collabSessions.lastSeenAt, twoMinutesAgo))
+    .run()
+  
+  return db
+    .select()
+    .from(collabSessions)
+    .where(eq(collabSessions.noteId, noteId))
+    .all()
+}
+
+/**
+ * Update or create a collaboration session
+ */
+export async function updateCollabSession(data: {
+  id: string
+  noteId: string
+  userId: string
+  userName: string
+  userColor: string
+  cursor?: { anchor: number; head: number } | null
+}): Promise<void> {
+  const now = new Date()
+  
+  const existing = db
+    .select()
+    .from(collabSessions)
+    .where(eq(collabSessions.id, data.id))
+    .get()
+  
+  const sessionData = {
+    id: data.id,
+    noteId: data.noteId,
+    userId: data.userId,
+    userName: data.userName,
+    userColor: data.userColor,
+    cursor: data.cursor ? JSON.stringify(data.cursor) : null,
+    lastSeenAt: now,
+  }
+  
+  if (existing) {
+    db.update(collabSessions)
+      .set(sessionData)
+      .where(eq(collabSessions.id, data.id))
+      .run()
+  } else {
+    db.insert(collabSessions).values(sessionData).run()
+  }
+}
+
+/**
+ * Remove a collaboration session
+ */
+export async function removeCollabSession(sessionId: string): Promise<boolean> {
+  const result = db.delete(collabSessions).where(eq(collabSessions.id, sessionId)).run()
+  return result.changes > 0
+}
+
+/**
+ * Clean up all stale sessions
+ */
+export async function cleanupStaleSessions(): Promise<number> {
+  const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000)
+  const result = db
+    .delete(collabSessions)
+    .where(eq(collabSessions.lastSeenAt, twoMinutesAgo))
+    .run()
+  return result.changes || 0
+}

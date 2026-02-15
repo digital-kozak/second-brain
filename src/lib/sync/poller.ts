@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useCallback } from 'react'
 import { useSyncStore } from '@/stores/sync'
-import { syncAllFromNotion, checkNotionConnection } from '@/lib/notion/auth'
+import {
+  syncAllFromCurrentBackend,
+  checkCurrentBackendConnection,
+  type SyncBackendType,
+} from '@/lib/sync/manager'
 
 /**
  * Hook that drives background sync polling.
@@ -27,12 +31,12 @@ export function useSyncPoller() {
     if (useSyncStore.getState().isSyncing) return
     if (!navigator.onLine) { markOffline(); return }
 
-    const connected = await checkNotionConnection()
-    if (!connected) return // Notion not set up — silent skip
+    const { backend, connected } = await checkCurrentBackendConnection()
+    if (!connected || backend === 'none') return // No backend configured or not connected — silent skip
 
     setSyncing(true)
     try {
-      const result = await syncAllFromNotion()
+      const result = await syncAllFromCurrentBackend()
       if (result.errors.length > 0) {
         console.warn('[sync] completed with errors', result.errors)
       }

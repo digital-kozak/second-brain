@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState } from 'react'
 import { useSidebarStore } from '@/stores/sidebar'
 import { Sidebar, SidebarContent } from './Sidebar'
 import { Header } from './Header'
+import { ChatPanel } from '@/components/chat/ChatPanel'
 import {
   ResizableHandle,
   ResizablePanel,
@@ -78,6 +79,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             </Sheet>
           </Header>
           <main className="flex-1 overflow-hidden">{children}</main>
+          <ChatPanel />
         </div>
       </div>
     )
@@ -114,6 +116,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           <main className="flex-1 overflow-hidden">{children}</main>
         </div>
       )}
+      <ChatPanel />
     </div>
   )
 }

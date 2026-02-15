@@ -8,6 +8,14 @@ export const SETTING_KEYS = {
   NOTION_TOKEN: 'notion_token',
   NOTION_WORKSPACE_ID: 'notion_workspace_id',
   NOTION_WORKSPACE_NAME: 'notion_workspace_name',
+  // Google Drive
+  GOOGLE_DRIVE_TOKEN: 'google_drive_token',
+  GOOGLE_DRIVE_REFRESH_TOKEN: 'google_drive_refresh_token',
+  GOOGLE_DRIVE_FOLDER_ID: 'google_drive_folder_id',
+  // Obsidian
+  OBSIDIAN_VAULT_PATH: 'obsidian_vault_path',
+  // Sync Backend Selection
+  SYNC_BACKEND: 'sync_backend',
 } as const
 
 // Ensure the settings table exists (idempotent, runs once per process).

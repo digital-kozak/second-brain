@@ -14,6 +14,7 @@ export const SYNC_INTERVALS = [
 ] as const
 
 export const DEFAULT_SYNC_INTERVAL = 5 * 60_000
+export const MAX_SYNC_DURATION = 30_000 // 30 second timeout for stuck syncs
 
 interface SyncState {
   isSyncing: boolean
@@ -24,6 +25,7 @@ interface SyncState {
   isOnline: boolean
   syncStatus: SyncStatusType
   lastError: string | null
+  syncStartTime: number | null // Track when sync started for timeout detection
 
   setSyncing: (syncing: boolean) => void
   markSynced: () => void
@@ -34,6 +36,7 @@ interface SyncState {
   setSyncInterval: (interval: number) => void
   resetNextSync: () => void
   clearError: () => void
+  checkSyncTimeout: () => boolean // Returns true if sync timed out
 }
 
 export const useSyncStore = create<SyncState>()(
@@ -47,9 +50,14 @@ export const useSyncStore = create<SyncState>()(
       isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
       syncStatus: 'idle' as SyncStatusType,
       lastError: null,
+      syncStartTime: null,
 
       setSyncing: (syncing) =>
-        set({ isSyncing: syncing, syncStatus: syncing ? 'syncing' : get().syncStatus }),
+        set({ 
+          isSyncing: syncing, 
+          syncStatus: syncing ? 'syncing' : get().syncStatus,
+          syncStartTime: syncing ? Date.now() : null,
+        }),
 
       markSynced: () => {
         const now = Date.now()
@@ -59,17 +67,23 @@ export const useSyncStore = create<SyncState>()(
           nextSyncAt: now + get().syncInterval,
           syncStatus: 'success',
           lastError: null,
+          syncStartTime: null,
         })
       },
 
       markError: (error) =>
-        set({ isSyncing: false, syncStatus: 'error', lastError: error }),
+        set({ 
+          isSyncing: false, 
+          syncStatus: 'error', 
+          lastError: error,
+          syncStartTime: null,
+        }),
 
       markOffline: () =>
-        set({ isOnline: false, syncStatus: 'offline' }),
+        set({ isOnline: false, syncStatus: 'offline', syncStartTime: null }),
 
       markOnline: () =>
-        set({ isOnline: true, syncStatus: 'idle' }),
+        set({ isOnline: true, syncStatus: 'idle', syncStartTime: null }),
 
       setAutoSync: (enabled) => {
         set({ autoSyncEnabled: enabled })
@@ -89,6 +103,23 @@ export const useSyncStore = create<SyncState>()(
 
       clearError: () =>
         set({ lastError: null, syncStatus: 'idle' }),
+
+      checkSyncTimeout: () => {
+        const { isSyncing, syncStartTime } = get()
+        if (!isSyncing || !syncStartTime) return false
+        
+        const elapsed = Date.now() - syncStartTime
+        if (elapsed > MAX_SYNC_DURATION) {
+          set({ 
+            isSyncing: false, 
+            syncStatus: 'error', 
+            lastError: 'Sync timed out after 30 seconds',
+            syncStartTime: null,
+          })
+          return true
+        }
+        return false
+      },
     }),
     {
       name: 'second-brain-sync',

@@ -17,15 +17,18 @@ export function useSyncPoller() {
     isOnline,
     autoSyncEnabled,
     syncInterval,
+    isSyncing,
     setSyncing,
     markSynced,
     markError,
     markOffline,
     markOnline,
     resetNextSync,
+    checkSyncTimeout,
   } = useSyncStore()
 
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const timeoutCheckRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const performSync = useCallback(async () => {
     if (useSyncStore.getState().isSyncing) return
@@ -58,6 +61,21 @@ export function useSyncPoller() {
 
     return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
   }, [autoSyncEnabled, syncInterval, isOnline, performSync, resetNextSync])
+
+  // Sync timeout checker - runs every 5 seconds to detect stuck syncs
+  useEffect(() => {
+    if (timeoutCheckRef.current) clearInterval(timeoutCheckRef.current)
+    if (!isSyncing) return
+
+    timeoutCheckRef.current = setInterval(() => {
+      const didTimeout = checkSyncTimeout()
+      if (didTimeout) {
+        console.warn('[sync] Sync timed out after 30 seconds')
+      }
+    }, 5000)
+
+    return () => { if (timeoutCheckRef.current) clearInterval(timeoutCheckRef.current) }
+  }, [isSyncing, checkSyncTimeout])
 
   // Visibility change — sync when user returns to tab
   useEffect(() => {

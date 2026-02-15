@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useCallback, useState } from 'react'
+import { useEffect, useCallback, useState, useRef } from 'react'
 import { useSidebarStore } from '@/stores/sidebar'
 import { Sidebar, SidebarContent } from './Sidebar'
 import { Header } from './Header'
@@ -26,6 +26,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { isOpen, setWidth, toggle } = useSidebarStore()
   const [isMobile, setIsMobile] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const sidebarPanelRef = useRef<HTMLDivElement>(null)
 
   // Mobile detection with resize listener
   useEffect(() => {
@@ -95,13 +96,18 @@ export function AppLayout({ children }: AppLayoutProps) {
             minSize={15}
             maxSize={40}
             onResize={(size) => {
-              // size is a percentage (number), calculate pixels from window width
-              const pixelWidth = Math.round((window.innerWidth * size) / 100)
+              // Calculate pixel width from percentage size
+              // The panel group fills the viewport, so we use window.innerWidth
+              // as the reference for accurate pixel calculation
+              const containerWidth = window.innerWidth
+              const pixelWidth = Math.round((containerWidth * size) / 100)
               setWidth(pixelWidth)
             }}
             className="min-w-[200px] max-w-[500px]"
           >
-            <Sidebar />
+            <div ref={sidebarPanelRef} className="h-full w-full">
+              <Sidebar />
+            </div>
           </ResizablePanel>
           <ResizableHandle withHandle />
           <ResizablePanel defaultSize={75}>

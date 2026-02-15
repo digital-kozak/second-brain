@@ -3,8 +3,6 @@
  * Syncs notes with local Obsidian vault using filesystem watching
  */
 
-'use server'
-
 import { db } from '@/lib/db'
 import { syncState, notes } from '@/lib/db/schema'
 import { eq, and } from 'drizzle-orm'
@@ -32,6 +30,28 @@ let vaultPath: string | null = null
 
 // File watcher instance (only available in Node.js environment)
 let watcherInstance: { close: () => void } | null = null
+
+/**
+ * Configuration validation error
+ */
+class ObsidianConfigError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'ObsidianConfigError'
+  }
+}
+
+/**
+ * Validate Obsidian configuration
+ * Returns true if configured, throws ObsidianConfigError if not
+ */
+export async function validateObsidianConfig(): Promise<boolean> {
+  const path = await getObsidianVaultPath()
+  if (!path) {
+    throw new ObsidianConfigError('Obsidian vault path not configured')
+  }
+  return true
+}
 
 /**
  * Set the Obsidian vault path
@@ -446,12 +466,14 @@ function sanitizeFilename(title: string): string {
  * Sync a single note to Obsidian vault
  */
 export async function syncNoteToObsidian(note: Note): Promise<string | null> {
-  const vault = await getObsidianVaultPath()
-  if (!vault) {
-    throw new Error('Obsidian vault path not set')
-  }
-
+  let vault: string | null = null
   try {
+    vault = await getObsidianVaultPath()
+    if (!vault) {
+      console.error('[Obsidian Sync] Vault path not configured')
+      return null
+    }
+
     const allNotes = await getAllNotes()
     const markdownContent = noteToObsidianMarkdown(note, allNotes)
     const filename = sanitizeFilename(note.title)
@@ -465,10 +487,10 @@ export async function syncNoteToObsidian(note: Note): Promise<string | null> {
 
     return filePath
   } catch (error) {
-    console.error('Failed to sync note to Obsidian:', error)
+    console.error('[Obsidian Sync] Failed to sync note to Obsidian:', error)
     await updateSyncState(
       note.id,
-      null,
+      vault,
       'failed',
       error instanceof Error ? error.message : 'Unknown error'
     )
@@ -480,6 +502,16 @@ export async function syncNoteToObsidian(note: Note): Promise<string | null> {
  * Sync all notes to Obsidian vault
  */
 export async function syncAllToObsidian(): Promise<SyncResult> {
+  // Check configuration first
+  const vault = await getObsidianVaultPath()
+  if (!vault) {
+    return {
+      success: false,
+      failed: 0,
+      errors: ['Obsidian vault path not configured. Please configure in Settings > Sync.'],
+    }
+  }
+
   const allNotes = await getAllNotes()
 
   const result: SyncResult = {
@@ -528,7 +560,10 @@ export async function syncNotesFromObsidian(): Promise<SyncResult> {
   if (!vault) {
     return {
       success: false,
-      errors: ['Obsidian vault path not set'],
+      imported: 0,
+      updated: 0,
+      skipped: 0,
+      errors: ['Obsidian vault path not configured. Please configure in Settings > Sync.'],
     }
   }
 

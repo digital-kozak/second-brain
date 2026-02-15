@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { buildRAGContext, streamChat, getSourceTitles } from '@/lib/chat/rag'
 import { chatMessageSchema } from '@/lib/validation'
 import { checkRateLimit, getClientIP } from '@/lib/rate-limit'
+import { isOllamaAvailable } from '@/lib/ollama/client'
 
 export const runtime = 'nodejs'
 
@@ -14,6 +15,18 @@ export async function POST(req: NextRequest) {
     return new Response(
       JSON.stringify({ error: 'Rate limit exceeded', resetTime: rateLimit.resetTime }),
       { status: 429, headers: { 'Content-Type': 'application/json' } }
+    )
+  }
+
+  // Check Ollama availability before processing
+  const ollamaAvailable = await isOllamaAvailable()
+  if (!ollamaAvailable) {
+    return new Response(
+      JSON.stringify({ 
+        error: 'AI service unavailable', 
+        message: 'Ollama is not running. Please start Ollama first.' 
+      }),
+      { status: 503, headers: { 'Content-Type': 'application/json' } }
     )
   }
 
@@ -76,9 +89,16 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error('Chat API error:', error)
     const errorMessage = error instanceof Error ? error.message : 'Internal server error'
+    
+    // Determine appropriate status code
+    let statusCode = 500
+    if (errorMessage.includes('not available') || errorMessage.includes('not found')) {
+      statusCode = 503 // Service Unavailable
+    }
+    
     return new Response(
       JSON.stringify({ error: errorMessage }),
-      { status: 500, headers: { 'Content-Type': 'application/json' } }
+      { status: statusCode, headers: { 'Content-Type': 'application/json' } }
     )
   }
 }

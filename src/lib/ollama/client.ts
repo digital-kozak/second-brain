@@ -5,7 +5,11 @@
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
 export const DEFAULT_MODEL = 'nomic-embed-text'
+export const DEFAULT_CHAT_MODEL = 'llama3.2'
 const MAX_CONTEXT_LENGTH = 8000
+
+// Fallback models to try if the primary chat model is not available
+const CHAT_MODEL_FALLBACKS = ['llama3.2', 'llama3.1', 'llama3', 'llama2', 'mistral', 'gemma2', 'phi3']
 
 export interface OllamaEmbeddingResponse {
   embedding: number[]
@@ -90,6 +94,53 @@ export async function getAvailableModels(): Promise<string[]> {
   } catch {
     return []
   }
+}
+
+/**
+ * Get the best available chat model with fallback
+ * Returns the first available model from the fallback list
+ */
+export async function getAvailableChatModel(
+  preferredModel: string = DEFAULT_CHAT_MODEL
+): Promise<string | null> {
+  const availableModels = await getAvailableModels()
+  
+  if (availableModels.length === 0) {
+    return null
+  }
+
+  // Check if preferred model is available
+  const preferredMatch = availableModels.find(
+    m => m === preferredModel || m.startsWith(`${preferredModel}:`)
+  )
+  if (preferredMatch) {
+    return preferredMatch
+  }
+
+  // Try fallbacks in order
+  for (const fallback of CHAT_MODEL_FALLBACKS) {
+    const match = availableModels.find(
+      m => m === fallback || m.startsWith(`${fallback}:`)
+    )
+    if (match) {
+      console.log(`Chat model '${preferredModel}' not found, using fallback: ${match}`)
+      return match
+    }
+  }
+
+  // Return first available model as last resort
+  const firstModel = availableModels[0]
+  console.log(`No preferred chat models found, using: ${firstModel}`)
+  return firstModel
+}
+
+/**
+ * Get list of available chat models (generative models, not just embeddings)
+ */
+export async function getAvailableChatModels(): Promise<string[]> {
+  const allModels = await getAvailableModels()
+  // Filter out embedding-only models
+  return allModels.filter(m => !m.includes('embed'))
 }
 
 /**

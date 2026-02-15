@@ -273,6 +273,7 @@ export {
   setObsidianVaultPath,
   getObsidianVaultPath,
   isObsidianConnected,
+  disconnectObsidian,
 }
 
 // Re-export types

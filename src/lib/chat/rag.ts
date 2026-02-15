@@ -6,10 +6,9 @@
 import { db } from '@/lib/db/index'
 import { embeddings, notes } from '@/lib/db/schema'
 import { sql, eq, desc, and, inArray } from 'drizzle-orm'
-import { generateEmbedding, isOllamaAvailable, DEFAULT_MODEL } from '@/lib/ollama/client'
+import { generateEmbedding, isOllamaAvailable, DEFAULT_MODEL, getAvailableChatModel } from '@/lib/ollama/client'
 
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434'
-const CHAT_MODEL = process.env.OLLAMA_CHAT_MODEL || 'llama3.2'
 const MAX_CONTEXT_LENGTH = 4000 // Characters from notes to include
 
 export interface RelevantNote {
@@ -187,18 +186,31 @@ Answer based on the context above. If the context doesn't contain the answer, sa
 
 /**
  * Stream chat completion from Ollama
+ * Uses fallback models if the preferred model is not available
  */
 export async function* streamChat(
   query: string,
   context: string
 ): AsyncGenerator<string, void, unknown> {
+  // Check if Ollama is available first
+  const available = await isOllamaAvailable()
+  if (!available) {
+    throw new Error('Ollama service is not available. Please ensure Ollama is running.')
+  }
+
+  // Get available chat model with fallback
+  const chatModel = await getAvailableChatModel(process.env.OLLAMA_CHAT_MODEL)
+  if (!chatModel) {
+    throw new Error('No chat models available. Please pull a model with: ollama pull llama3.2')
+  }
+
   const prompt = buildPrompt(query, context)
 
   const response = await fetch(`${OLLAMA_URL}/api/generate`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: CHAT_MODEL,
+      model: chatModel,
       prompt,
       stream: true,
     }),
@@ -206,6 +218,10 @@ export async function* streamChat(
 
   if (!response.ok) {
     const errorText = await response.text()
+    // Return specific error for model not found
+    if (response.status === 404 || errorText.includes('not found')) {
+      throw new Error(`Model '${chatModel}' not found. Please pull it with: ollama pull ${chatModel}`)
+    }
     throw new Error(`Ollama API error: ${response.status} ${errorText}`)
   }
 

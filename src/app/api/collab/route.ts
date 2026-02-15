@@ -13,6 +13,8 @@ import {
   getCollabSessions,
 } from '@/lib/db/actions'
 
+export const dynamic = 'force-dynamic'
+
 // In-memory store for active Yjs documents
 const activeDocs = new Map<string, Y.Doc>()
 

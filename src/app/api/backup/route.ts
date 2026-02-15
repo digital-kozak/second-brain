@@ -5,6 +5,8 @@ import path from 'path'
 
 const execAsync = promisify(exec)
 
+export const dynamic = 'force-dynamic'
+
 export async function POST() {
   try {
     const dbPath = path.join(process.cwd(), 'data', 'second-brain.db')

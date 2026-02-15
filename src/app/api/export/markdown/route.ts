@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { getAllNotes } from '@/lib/db/actions'
 import { exportNotesToMarkdown } from '@/lib/export/markdown'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
     const notes = await getAllNotes()

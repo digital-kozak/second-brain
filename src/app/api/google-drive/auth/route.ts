@@ -6,6 +6,8 @@ import crypto from 'crypto'
 const OAUTH_STATE_COOKIE = 'google_drive_oauth_state'
 const OAUTH_STATE_EXPIRY = 10 * 60 // 10 minutes
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   try {
     // Generate secure state

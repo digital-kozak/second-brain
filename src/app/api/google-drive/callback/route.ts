@@ -9,6 +9,8 @@ import { setSetting, SETTING_KEYS } from '@/lib/settings'
 
 const OAUTH_STATE_COOKIE = 'google_drive_oauth_state'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams
   const code = searchParams.get('code')

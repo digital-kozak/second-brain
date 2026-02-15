@@ -99,20 +99,29 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="h-screen w-full overflow-hidden bg-background">
       {isOpen ? (
-        <ResizablePanelGroup orientation="horizontal" className="h-full min-h-screen">
+        <ResizablePanelGroup 
+          direction="horizontal" 
+          className="h-full min-h-screen"
+          id="main-layout"
+        >
           <ResizablePanel
             defaultSize={25}
             minSize={15}
-            maxSize={40}
+            maxSize={50}
             onResize={handleResize}
-            className="min-w-[200px] max-w-[500px]"
+            className="min-w-[200px] max-w-[600px]"
+            id="sidebar-panel"
           >
             <div ref={sidebarPanelRef} className="h-full w-full">
               <Sidebar />
             </div>
           </ResizablePanel>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={75}>
+          <ResizableHandle withHandle className="bg-border hover:bg-primary/20" />
+          <ResizablePanel 
+            defaultSize={75}
+            minSize={50}
+            id="main-panel"
+          >
             <div className="flex h-full flex-col">
               <Header />
               <main className="flex-1 overflow-hidden">{children}</main>

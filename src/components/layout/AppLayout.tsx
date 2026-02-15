@@ -129,7 +129,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             )}
           </div>
         </ResizablePanel>
-        <ResizableHandle withHandle className="bg-border hover:bg-primary/20" />
+        <ResizableHandle className="w-8 bg-transparent hover:bg-accent/20" />
         <ResizablePanel 
           defaultSize={75}
           minSize={50}

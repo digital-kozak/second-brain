@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
       },
     })
 
-    io.on('connection', (socket) => {
+    io.on('connection', async (socket) => {
       let { noteId, userId, userName, userColor } = socket.handshake.query
 
       // Normalize query params to strings

@@ -10,16 +10,11 @@ import { useNotesStore } from '@/stores/notes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { WikiLink } from './extensions/wiki-link'
-import { WikiLinkSuggester } from './extensions/wiki-link-suggester'
-import { createWikiLinkSuggestion, NoteItem } from './extensions/wiki-link-suggestion'
 import { Transclusion } from './extensions/transclusion'
-import { TransclusionSuggester } from './extensions/transclusion-suggester'
-import { createTransclusionSuggestion } from './extensions/transclusion-suggestion'
 import { TransclusionNote } from './extensions/transclusion'
 import { 
   useYjsCollaboration,
   CollabAwareness,
-  CollabCursors,
 } from '@/components/collab'
 import { 
   Bold, 
@@ -89,7 +84,7 @@ export function Editor() {
   }, [])
   
   // Get all notes for wiki-link suggestions - memoized to prevent recreation
-  const allNotes: NoteItem[] = useMemo(() => 
+  const allNotes = useMemo(() => 
     notes.map(n => ({ id: n.id, title: n.title })), 
     [notes]
   )
@@ -99,9 +94,6 @@ export function Editor() {
     notes.map(n => ({ id: n.id, title: n.title, content: n.content || '<p></p>' })), 
     [notes]
   )
-
-  const wikiLinkSuggestion = useMemo(() => createWikiLinkSuggestion(allNotes), [allNotes])
-  const transclusionSuggestion = useMemo(() => createTransclusionSuggestion(transclusionNotes), [transclusionNotes])
 
   // Set up Yjs collaboration
   const collab = useYjsCollaboration({
@@ -133,34 +125,8 @@ export function Editor() {
           }
         },
       }),
-      WikiLinkSuggester.configure({
-        suggestion: {
-          ...wikiLinkSuggestion,
-          command: ({ editor, range, props: item }: any) => {
-            editor
-              .chain()
-              .focus()
-              .deleteRange(range)
-              .setWikiLink(item.title)
-              .run()
-          },
-        },
-      }),
       Transclusion.configure({
         notes: transclusionNotes,
-      }),
-      TransclusionSuggester.configure({
-        suggestion: {
-          ...transclusionSuggestion,
-          command: ({ editor, range, props }: any) => {
-            editor
-              .chain()
-              .focus()
-              .deleteRange(range)
-              .setTransclusion(props.id, props.title)
-              .run()
-          },
-        },
       }),
     ]
 
@@ -178,7 +144,8 @@ export function Editor() {
     }
 
     return baseExtensions
-  }, [ydoc, collab.provider, userInfo.userName, userInfo.userId, notes, transclusionNotes, wikiLinkSuggestion, transclusionSuggestion])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ydoc, collab.provider, userInfo.userName, userInfo.userId, notes, transclusionNotes])
 
   const editor = useEditor({
     extensions,

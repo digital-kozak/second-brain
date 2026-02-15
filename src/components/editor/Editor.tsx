@@ -2,7 +2,7 @@
 
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useCallback, useState, useRef } from 'react'
+import { useEffect, useCallback, useState, useRef, useMemo } from 'react'
 import * as Y from 'yjs'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
@@ -57,6 +57,18 @@ function getUserInfo() {
   return { userId, userName }
 }
 
+function getUserColor(userId: string): string {
+  const colors = [
+    '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#10b981',
+    '#06b6d4', '#3b82f6', '#8b5cf6', '#d946ef', '#f43f5e',
+  ]
+  let hash = 0
+  for (let i = 0; i < userId.length; i++) {
+    hash = userId.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  return colors[Math.abs(hash) % colors.length]
+}
+
 export function Editor() {
   const { 
     getSelectedNote, 
@@ -89,8 +101,8 @@ export function Editor() {
     content: n.content || '<p></p>',
   }))
 
-  const wikiLinkSuggestion = createWikiLinkSuggestion(allNotes)
-  const transclusionSuggestion = createTransclusionSuggestion(transclusionNotes)
+  const wikiLinkSuggestion = useMemo(() => createWikiLinkSuggestion(allNotes), [allNotes])
+  const transclusionSuggestion = useMemo(() => createTransclusionSuggestion(transclusionNotes), [transclusionNotes])
 
   // Set up Yjs collaboration
   const collab = useYjsCollaboration({
@@ -106,25 +118,14 @@ export function Editor() {
     },
   })
 
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        // History managed by collaboration
-      }),
+  // Memoize extensions to prevent recreating on every render
+  const extensions = useMemo(() => {
+    const baseExtensions: any[] = [
+      StarterKit.configure({}),
       Collaboration.configure({
         document: ydoc,
         field: 'content',
       }),
-      // Only add collaboration cursor when provider is ready
-      ...(collab.provider && userInfo.userName ? [
-        CollaborationCursor.configure({
-          provider: collab.provider,
-          user: {
-            name: userInfo.userName,
-            color: getUserColor(userInfo.userId),
-          },
-        }),
-      ] : []),
       WikiLink.configure({
         onWikiLinkClick: (title: string) => {
           const note = notes.find(n => n.title === title)
@@ -136,7 +137,7 @@ export function Editor() {
       WikiLinkSuggester.configure({
         suggestion: {
           ...wikiLinkSuggestion,
-          command: ({ editor, range, props: item }) => {
+          command: ({ editor, range, props: item }: any) => {
             editor
               .chain()
               .focus()
@@ -152,17 +153,36 @@ export function Editor() {
       TransclusionSuggester.configure({
         suggestion: {
           ...transclusionSuggestion,
-          command: ({ editor, range, props: item }) => {
+          command: ({ editor, range, props }: any) => {
             editor
               .chain()
               .focus()
               .deleteRange(range)
-              .setTransclusion(item.id, item.title)
+              .setTransclusion(props.id, props.title)
               .run()
           },
         },
       }),
-    ],
+    ]
+
+    // Only add collaboration cursor when provider is ready
+    if (collab.provider && userInfo.userName) {
+      baseExtensions.push(
+        CollaborationCursor.configure({
+          provider: collab.provider,
+          user: {
+            name: userInfo.userName,
+            color: getUserColor(userInfo.userId),
+          },
+        })
+      )
+    }
+
+    return baseExtensions
+  }, [ydoc, collab.provider, userInfo.userName, userInfo.userId, notes, transclusionNotes, wikiLinkSuggestion, transclusionSuggestion])
+
+  const editor = useEditor({
+    extensions,
     content: selectedNote?.content || '<p></p>',
     immediatelyRender: false,
     editorProps: {
@@ -252,258 +272,133 @@ export function Editor() {
               currentUserName={userInfo.userName}
               isConnected={collab.isConnected}
             />
-            
+
             <Button
               variant="ghost"
-              size="sm"
-              className="h-8 px-2"
+              size="icon"
               onClick={() => setShowCollabInfo(!showCollabInfo)}
+              className="h-8 w-8"
             >
               <Users className="w-4 h-4" />
             </Button>
           </div>
         </div>
         
-        <div className="flex flex-wrap items-center gap-2 md:gap-4 mt-2 text-xs text-muted-foreground">
-          <span>
-            Created: {new Date(selectedNote.createdAt).toLocaleDateString()}
-          </span>
-          <span className="hidden sm:inline">
-            Updated: {new Date(selectedNote.updatedAt).toLocaleString()}
-          </span>
-          {selectedNote.type !== 'note' && (
-            <span className="capitalize px-2 py-0.5 bg-muted rounded">
-              {selectedNote.type}
-            </span>
-          )}
-        </div>
-        
-        {/* Collab Info Panel */}
+        {/* Collaboration Info Panel */}
         {showCollabInfo && (
-          <div className="mt-4 p-3 bg-muted rounded-lg">
-            <div className="flex items-center gap-4">
-              <div className="flex-1">
-                <label className="text-sm font-medium">Your Name:</label>
-                <div className="flex gap-2 mt-1">
-                  <Input
-                    value={userInfo.userName}
-                    onChange={(e) => setUserInfo(prev => ({ ...prev, userName: e.target.value }))}
-                    className="h-8"
-                    placeholder="Enter your name"
-                  />
-                  <Button
-                    size="sm"
-                    onClick={() => handleUpdateUserName(userInfo.userName)}
-                  >
-                    Update
-                  </Button>
-                </div>
+          <div className="mt-3 p-3 bg-muted rounded-lg text-sm">
+            <div className="flex items-center justify-between mb-2">
+              <span className="font-medium">Collaboration Status</span>
+              <span className={collab.isConnected ? 'text-green-500' : 'text-muted-foreground'}>
+                {collab.isConnected ? 'Connected' : 'Disconnected'}
+              </span>
+            </div>
+            <div className="space-y-2">
+              <div>
+                <label className="text-xs text-muted-foreground">Your Name</label>
+                <Input
+                  value={userInfo.userName}
+                  onChange={(e) => handleUpdateUserName(e.target.value)}
+                  className="h-8 mt-1"
+                />
               </div>
-              
-              <div className="text-right">
-                <p className="text-sm text-muted-foreground">
-                  {collab.isConnected ? 'Connected' : 'Offline'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {collab.users.length + 1} user{collab.users.length !== 0 ? 's' : ''} online
-                </p>
-              </div>
+              <CollabCursors users={collab.users} />
             </div>
           </div>
         )}
       </div>
-      
-      {/* Toolbar - responsive with overflow scroll */}
-      <div className="border-b px-4 md:px-6 py-2 flex items-center gap-1 overflow-x-auto">
-        <ToolbarButton 
-          icon={Bold} 
+
+      {/* Toolbar */}
+      <div className="border-b px-4 py-2 flex items-center gap-1 overflow-x-auto">
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleBold().run()}
-          isActive={editor?.isActive('bold')}
-        />
-        <ToolbarButton 
-          icon={Italic} 
+          disabled={!editor?.can().chain().focus().toggleBold().run()}
+          className={editor?.isActive('bold') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Bold className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleItalic().run()}
-          isActive={editor?.isActive('italic')}
-        />
-        <div className="w-px h-6 bg-border mx-1 shrink-0" />
-        <ToolbarButton 
-          icon={Heading1} 
+          disabled={!editor?.can().chain().focus().toggleItalic().run()}
+          className={editor?.isActive('italic') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Italic className="w-4 h-4" />
+        </Button>
+        <div className="w-px h-6 bg-border mx-1" />
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
-          isActive={editor?.isActive('heading', { level: 1 })}
-        />
-        <ToolbarButton 
-          icon={Heading2} 
+          disabled={!editor?.can().chain().focus().toggleHeading({ level: 1 }).run()}
+          className={editor?.isActive('heading', { level: 1 }) ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Heading1 className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
-          isActive={editor?.isActive('heading', { level: 2 })}
-        />
-        <div className="w-px h-6 bg-border mx-1 shrink-0" />
-        <ToolbarButton 
-          icon={List} 
+          disabled={!editor?.can().chain().focus().toggleHeading({ level: 2 }).run()}
+          className={editor?.isActive('heading', { level: 2 }) ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Heading2 className="w-4 h-4" />
+        </Button>
+        <div className="w-px h-6 bg-border mx-1" />
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleBulletList().run()}
-          isActive={editor?.isActive('bulletList')}
-        />
-        <ToolbarButton 
-          icon={ListOrdered} 
+          disabled={!editor?.can().chain().focus().toggleBulletList().run()}
+          className={editor?.isActive('bulletList') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <List className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleOrderedList().run()}
-          isActive={editor?.isActive('orderedList')}
-        />
-        <div className="w-px h-6 bg-border mx-1 shrink-0" />
-        <ToolbarButton 
-          icon={Quote} 
+          disabled={!editor?.can().chain().focus().toggleOrderedList().run()}
+          className={editor?.isActive('orderedList') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <ListOrdered className="w-4 h-4" />
+        </Button>
+        <div className="w-px h-6 bg-border mx-1" />
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={() => editor?.chain().focus().toggleBlockquote().run()}
-          isActive={editor?.isActive('blockquote')}
-        />
-        <ToolbarButton 
-          icon={Code} 
-          onClick={() => editor?.chain().focus().toggleCodeBlock().run()}
-          isActive={editor?.isActive('codeBlock')}
-        />
-        
-        <div className="flex-1" />
-        <span className="text-xs text-muted-foreground whitespace-nowrap">
-          Type [[ for wiki-links
-        </span>
+          disabled={!editor?.can().chain().focus().toggleBlockquote().run()}
+          className={editor?.isActive('blockquote') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Quote className="w-4 h-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => editor?.chain().focus().toggleCode().run()}
+          disabled={!editor?.can().chain().focus().toggleCode().run()}
+          className={editor?.isActive('code') ? 'bg-muted' : ''}
+          style={{ minWidth: '44px', minHeight: '44px' }}
+        >
+          <Code className="w-4 h-4" />
+        </Button>
       </div>
-      
-      {/* Editor Content with Cursors */}
-      <div className="flex-1 overflow-auto relative">
+
+      {/* Editor Content */}
+      <div className="flex-1 overflow-auto">
         <EditorContent editor={editor} />
-        <CollabCursors editor={editor} users={collab.users} />
       </div>
-      
-      {/* Styles */}
-      <style jsx global>{`
-        .wiki-link {
-          color: hsl(var(--primary));
-          text-decoration: underline;
-          text-decoration-style: dotted;
-          cursor: pointer;
-          font-weight: 500;
-        }
-        .wiki-link:hover {
-          opacity: 0.8;
-          text-decoration-style: solid;
-        }
-        
-        .transclusion-block-wrapper {
-          transition: all 0.2s ease;
-          border: 1px solid hsl(var(--border));
-          border-radius: 0.5rem;
-          padding: 1rem;
-          margin: 0.5rem 0;
-        }
-        
-        .transclusion-block-wrapper:hover {
-          background-color: hsl(var(--accent));
-          border-color: hsl(var(--primary));
-        }
-        
-        .transclusion-block-wrapper.ProseMirror-selectednode {
-          outline: 2px solid hsl(var(--primary));
-          outline-offset: 2px;
-        }
-        
-        /* Collaboration Cursor Styles */
-        .collaboration-cursor__caret {
-          border-left: 2px solid;
-          border-right: none;
-          margin-left: -1px;
-          margin-right: -1px;
-          pointer-events: none;
-          position: relative;
-          word-break: normal;
-        }
-        
-        .collaboration-cursor__label {
-          border-radius: 3px 3px 3px 0;
-          color: #fff;
-          font-size: 12px;
-          font-weight: 600;
-          left: -1px;
-          line-height: normal;
-          padding: 2px 6px;
-          position: absolute;
-          top: -1.4em;
-          user-select: none;
-          white-space: nowrap;
-        }
-        
-        /* ProseMirror dark mode support */
-        .prose {
-          color: hsl(var(--foreground));
-        }
-        .prose strong {
-          color: hsl(var(--foreground));
-        }
-        .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
-          color: hsl(var(--foreground));
-        }
-        .prose p {
-          color: hsl(var(--foreground));
-        }
-        .prose ul, .prose ol {
-          color: hsl(var(--foreground));
-        }
-        .prose blockquote {
-          color: hsl(var(--muted-foreground));
-          border-left-color: hsl(var(--border));
-        }
-        .prose code {
-          color: hsl(var(--foreground));
-          background-color: hsl(var(--muted));
-        }
-        .prose pre {
-          background-color: hsl(var(--muted));
-        }
-        
-        /* iOS touch improvements */
-        .prose * {
-          -webkit-overflow-scrolling: touch;
-        }
-      `}</style>
     </div>
   )
-}
-
-function ToolbarButton({ 
-  icon: Icon, 
-  onClick, 
-  isActive 
-}: { 
-  icon: React.ComponentType<{ className?: string }>
-  onClick: () => void
-  isActive?: boolean
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className={`h-9 w-9 md:h-8 md:w-8 shrink-0 ${isActive ? 'bg-muted' : ''}`}
-      onClick={onClick}
-    >
-      <Icon className="h-4 w-4" />
-    </Button>
-  )
-}
-
-// Generate consistent color from user ID
-function getUserColor(userId: string): string {
-  const colors = [
-    '#ef4444', // red
-    '#f97316', // orange
-    '#f59e0b', // amber
-    '#84cc16', // lime
-    '#10b981', // emerald
-    '#06b6d4', // cyan
-    '#3b82f6', // blue
-    '#8b5cf6', // violet
-    '#d946ef', // fuchsia
-    '#f43f5e', // rose
-  ]
-  
-  let hash = 0
-  for (let i = 0; i < userId.length; i++) {
-    hash = userId.charCodeAt(i) + ((hash << 5) - hash)
-  }
-  return colors[Math.abs(hash) % colors.length]
 }

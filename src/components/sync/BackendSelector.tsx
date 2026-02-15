@@ -64,11 +64,17 @@ export function BackendSelector() {
   const [vaultPath, setVaultPath] = useState('')
 
   const { count: conflictCount, refresh: refreshConflictCount } = useConflictCount()
-  const backendsList = getAvailableBackends()
+  const [backendsList, setBackendsList] = useState<BackendMetadata[]>([])
 
   useEffect(() => {
     loadCurrentBackend()
+    loadBackendsList()
   }, [])
+
+  const loadBackendsList = async () => {
+    const backends = await getAvailableBackends()
+    setBackendsList(backends)
+  }
 
   const loadCurrentBackend = async () => {
     const backend = await getCurrentBackend()

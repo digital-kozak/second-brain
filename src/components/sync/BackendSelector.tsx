@@ -65,11 +65,18 @@ export function BackendSelector() {
 
   const { count: conflictCount, refresh: refreshConflictCount } = useConflictCount()
   const [backendsList, setBackendsList] = useState<BackendMetadata[]>([])
+  const [currentMetadata, setCurrentMetadata] = useState<BackendMetadata | null>(null)
 
   useEffect(() => {
     loadCurrentBackend()
     loadBackendsList()
   }, [])
+
+  useEffect(() => {
+    if (currentBackend) {
+      getBackendMetadata(currentBackend).then(setCurrentMetadata)
+    }
+  }, [currentBackend])
 
   const loadBackendsList = async () => {
     const backends = await getAvailableBackends()
@@ -202,8 +209,6 @@ export function BackendSelector() {
       console.error('Failed to load conflicts:', error)
     }
   }, [])
-
-  const currentMetadata = getBackendMetadata(currentBackend)
 
   return (
     <>

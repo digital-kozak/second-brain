@@ -95,8 +95,9 @@ export function AppLayout({ children }: AppLayoutProps) {
             minSize={15}
             maxSize={40}
             onResize={(size) => {
-              // size.inPixels gives us the actual pixel width
-              setWidth(size.inPixels)
+              // size is a percentage (number), calculate pixels from window width
+              const pixelWidth = Math.round((window.innerWidth * size) / 100)
+              setWidth(pixelWidth)
             }}
             className="min-w-[200px] max-w-[500px]"
           >

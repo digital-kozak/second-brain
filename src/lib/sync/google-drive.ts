@@ -324,7 +324,7 @@ function markdownToHtml(markdown: string): string {
     .replace(/<\/p>\s*<p>/g, '</p>\n<p>')
 }
 
-function escapeHtml(text: string): Promise<string> {
+function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -335,7 +335,7 @@ function escapeHtml(text: string): Promise<string> {
 /**
  * Sanitize filename for Google Drive
  */
-function sanitizeFilename(title: string): Promise<string> {
+function sanitizeFilename(title: string): string {
   return title
     .replace(/[\\/*?:"<>|]/g, '-')
     .substring(0, 200) // Google Drive has filename limits

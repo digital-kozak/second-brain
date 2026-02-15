@@ -4,8 +4,8 @@ import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useCallback, useState, useRef } from 'react'
 import * as Y from 'yjs'
-import { Collaboration } from '@tiptap/extension-collaboration'
-import { CollaborationCursor } from '@tiptap/extension-collaboration-cursor'
+import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
 import { useNotesStore } from '@/stores/notes'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -109,8 +109,7 @@ export function Editor() {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        // Disable history since Yjs handles collaboration history
-        history: false,
+        // History managed by collaboration
       }),
       Collaboration.configure({
         document: ydoc,
@@ -121,9 +120,6 @@ export function Editor() {
         user: {
           name: userInfo.userName,
           color: getUserColor(userInfo.userId),
-        },
-        onUpdate: (users) => {
-          // Update cursor positions if needed
         },
       }),
       WikiLink.configure({

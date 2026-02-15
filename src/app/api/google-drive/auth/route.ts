@@ -22,7 +22,7 @@ export async function GET() {
     })
 
     // Generate auth URL
-    const authUrl = getGoogleAuthUrl(state)
+    const authUrl = await getGoogleAuthUrl(state)
 
     return NextResponse.redirect(authUrl)
   } catch (error) {

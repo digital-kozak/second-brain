@@ -225,7 +225,7 @@ function htmlToMarkdown(html: string): Promise<string> {
     .replace(/<strong>(.*?)<\/strong>/gi, '**$1**')
     .replace(/<em>(.*?)<\/em>/gi, '*$1*')
     .replace(/<code>(.*?)<\/code>/gi, '`$1`')
-    .replace(/<pre><code[^>]*>(.*?)<\/code><\/pre>/gis, '```\n$1\n```\n\n')
+    .replace(/<pre><code[^>]*>([\s\S]*?)<\/code><\/pre>/gi, '```\n$1\n```\n\n')
     .replace(/<blockquote>(.*?)<\/blockquote>/gi, '> $1\n\n')
     .replace(/<li>(.*?)<\/li>/gi, '- $1\n')
     .replace(/<a href="(.*?)">(.*?)<\/a>/gi, '[$2]($1)')

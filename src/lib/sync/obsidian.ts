@@ -36,7 +36,7 @@ let watcherInstance: { close: () => void } | null = null
 /**
  * Set the Obsidian vault path
  */
-export async function setObsidianVaultPath(path: string): Promise<{ success: boolean; error?: string }> {
+export async function setObsidianVaultPath(path: string): Promise<{ success: boolean; error?: string; message?: string }> {
   try {
     // Validate path exists
     const stats = await fs.stat(path)
@@ -769,7 +769,7 @@ export async function startVaultWatcher(
 /**
  * Stop watching vault
  */
-export async function stopVaultWatcher(): void {
+export async function stopVaultWatcher(): Promise<void> {
   if (watcherInstance) {
     watcherInstance.close()
     watcherInstance = null

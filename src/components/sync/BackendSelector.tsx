@@ -64,7 +64,7 @@ export function BackendSelector() {
   const [vaultPath, setVaultPath] = useState('')
 
   const { count: conflictCount, refresh: refreshConflictCount } = useConflictCount()
-  const backends = getAvailableBackends()
+  const backendsList = getAvailableBackends()
 
   useEffect(() => {
     loadCurrentBackend()
@@ -241,7 +241,7 @@ export function BackendSelector() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {backends.map((backend) => (
+                  {backendsList.map((backend) => (
                     <SelectItem key={backend.type} value={backend.type}>
                       <div className="flex items-center gap-2">
                         <span>{backend.name}</span>

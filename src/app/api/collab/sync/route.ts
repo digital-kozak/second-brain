@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     
     // Handle full content save (for initial migration)
     if (content) {
-      let ydoc = new Y.Doc()
+      const ydoc = new Y.Doc()
       const ytext = ydoc.getText('content')
       ytext.insert(0, content)
       

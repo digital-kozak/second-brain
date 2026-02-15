@@ -73,8 +73,14 @@ export async function GET(req: NextRequest) {
       },
     })
 
-    io.on('connection', (socket: CollabSocket) => {
-      const { noteId, userId, userName, userColor } = socket.handshake.query
+    io.on('connection', (socket) => {
+      let { noteId, userId, userName, userColor } = socket.handshake.query
+
+      // Normalize query params to strings
+      noteId = Array.isArray(noteId) ? noteId[0] : noteId
+      userId = Array.isArray(userId) ? userId[0] : userId
+      userName = Array.isArray(userName) ? userName[0] : userName
+      userColor = Array.isArray(userColor) ? userColor[0] : userColor
 
       if (!noteId || !userId) {
         socket.emit('error', { message: 'Missing noteId or userId' })

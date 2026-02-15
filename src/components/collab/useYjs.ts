@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import * as Y from 'yjs'
 import { WebrtcProvider } from 'y-webrtc'
-import { TiptapCollabProvider } from '@hocuspocus/provider'
 import * as awarenessProtocol from 'y-protocols/awareness'
 
 // User awareness state
@@ -18,7 +17,7 @@ export interface CollabState {
   isConnected: boolean
   isSyncing: boolean
   users: UserAwareness[]
-  provider: WebrtcProvider | TiptapCollabProvider | null
+  provider: WebrtcProvider | null
   error: string | null
 }
 
@@ -70,13 +69,15 @@ export function useYjsCollaboration({
   const userColor = providedColor || getUserColor(userId)
 
   useEffect(() => {
-    if (!noteId || !ydoc) return
+    if (!noteId || !ydoc || !userId) {
+      setIsSyncing(false)
+      return
+    }
 
     setIsSyncing(true)
     setError(null)
 
     // Use WebRTC provider for P2P collaboration
-    // This works without a server - users connect directly to each other
     const roomName = `second-brain-${noteId}`
     const provider = new WebrtcProvider(roomName, ydoc, {
       signaling: [
@@ -84,7 +85,7 @@ export function useYjsCollaboration({
         'wss://y-webrtc-signaling-eu.herokuapp.com',
         'wss://y-webrtc-signaling-us.herokuapp.com',
       ],
-      password: null,
+      password: undefined,
       awareness: new awarenessProtocol.Awareness(ydoc),
       maxConns: 20,
       filterBcConns: true,
@@ -103,9 +104,9 @@ export function useYjsCollaboration({
     })
 
     // Handle connection status
-    const handleStatus = ({ status }: { status: string }) => {
-      setIsConnected(status === 'connected')
-      if (status === 'connected') {
+    const handleStatus = (event: { connected: boolean }) => {
+      setIsConnected(event.connected)
+      if (event.connected) {
         setIsSyncing(false)
         onSync?.()
       }
@@ -116,37 +117,29 @@ export function useYjsCollaboration({
       const states = Array.from(provider.awareness.getStates().entries())
       const otherUsers = states
         .filter(([id]) => id !== provider.awareness.clientID)
-        .map(([_, state]) => {
-          const userState = state as { user?: UserAwareness; cursor?: unknown }
+        .map(([, state]) => {
+          const userState = state as { user?: UserAwareness; cursor?: unknown } | undefined
           return {
-            id: userState.user?.id || 'unknown',
-            name: userState.user?.name || 'Anonymous',
-            color: userState.user?.color || '#6366f1',
-            cursor: userState.cursor as { anchor: number; head: number } | undefined,
+            id: userState?.user?.id || 'unknown',
+            name: userState?.user?.name || 'Anonymous',
+            color: userState?.user?.color || '#6366f1',
+            cursor: userState?.cursor as { anchor: number; head: number } | undefined,
           }
         })
       setUsers(otherUsers)
     }
 
     // Handle sync
-    const handleSync = (isSynced: boolean) => {
-      setIsSyncing(!isSynced)
-      if (isSynced) {
+    const handleSync = (event: { synced: boolean }) => {
+      setIsSyncing(!event.synced)
+      if (event.synced) {
         onSync?.()
       }
-    }
-
-    // Handle errors
-    const handleError = (err: Error) => {
-      console.error('WebRTC provider error:', err)
-      setError(err.message)
-      onError?.(err.message)
     }
 
     provider.on('status', handleStatus)
     provider.awareness.on('change', handleAwarenessChange)
     provider.on('synced', handleSync)
-    provider.on('error', handleError)
 
     // Initial connection check
     const checkConnection = setTimeout(() => {
@@ -159,7 +152,6 @@ export function useYjsCollaboration({
       provider.off('status', handleStatus)
       provider.awareness.off('change', handleAwarenessChange)
       provider.off('synced', handleSync)
-      provider.off('error', handleError)
       provider.destroy()
       providerRef.current = null
     }
@@ -174,23 +166,6 @@ export function useYjsCollaboration({
       }
     },
     []
-  )
-
-  // Update user info
-  const updateUser = useCallback(
-    (name: string) => {
-      const provider = providerRef.current
-      if (provider) {
-        provider.awareness.setLocalState({
-          user: {
-            id: userId,
-            name,
-            color: userColor,
-          },
-        })
-      }
-    },
-    [userId, userColor]
   )
 
   return {
@@ -219,7 +194,10 @@ export function useHttpCollaboration({
   const versionRef = useRef(0)
 
   useEffect(() => {
-    if (!noteId || !ydoc) return
+    if (!noteId || !ydoc) {
+      setIsSyncing(false)
+      return
+    }
 
     const loadDocument = async () => {
       try {

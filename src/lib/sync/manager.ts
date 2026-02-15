@@ -22,6 +22,7 @@ import {
   syncAllFromNotion,
   initiateNotionAuth,
   syncSingleNote as syncSingleNoteToNotion,
+  type ImportResult,
 } from '@/lib/notion/auth'
 
 import {
@@ -161,8 +162,14 @@ export async function syncAllToCurrentBackend(): Promise<SyncResult> {
   const backend = await getCurrentBackend()
 
   switch (backend) {
-    case 'notion':
-      return syncAllToNotion()
+    case 'notion': {
+      const notionResult = await syncAllToNotion()
+      return {
+        success: notionResult.failed === 0,
+        failed: notionResult.failed,
+        errors: notionResult.errors,
+      }
+    }
     case 'google-drive':
       return syncAllToGoogleDrive()
     case 'obsidian':
@@ -183,8 +190,16 @@ export async function syncAllFromCurrentBackend(): Promise<SyncResult> {
   const backend = await getCurrentBackend()
 
   switch (backend) {
-    case 'notion':
-      return syncAllFromNotion()
+    case 'notion': {
+      const notionResult = await syncAllFromNotion()
+      return {
+        success: notionResult.errors.length === 0,
+        imported: notionResult.imported,
+        updated: notionResult.updated,
+        skipped: notionResult.skipped,
+        errors: notionResult.errors,
+      }
+    }
     case 'google-drive':
       return syncNotesFromGoogleDrive()
     case 'obsidian':
@@ -201,19 +216,28 @@ export async function syncAllFromCurrentBackend(): Promise<SyncResult> {
 /**
  * Sync a single note to the current backend
  */
-export async function syncNoteToCurrentBackend(note: Note): Promise<string | null> {
+export async function syncNoteToCurrentBackend(note: Note): Promise<{ success: boolean; remoteId?: string; error?: string }> {
   const backend = await getCurrentBackend()
 
   switch (backend) {
-    case 'notion':
-      return syncSingleNoteToNotion(note.id)
-    case 'google-drive':
-      return syncNoteToGoogleDrive(note)
-    case 'obsidian':
-      return syncNoteToObsidian(note)
+    case 'notion': {
+      const result = await syncSingleNoteToNotion(note.id)
+      if (typeof result === 'string') {
+        return { success: true, remoteId: result }
+      }
+      return { success: false, error: 'Sync failed' }
+    }
+    case 'google-drive': {
+      const fileId = await syncNoteToGoogleDrive(note)
+      return fileId ? { success: true, remoteId: fileId } : { success: false, error: 'Sync failed' }
+    }
+    case 'obsidian': {
+      const filePath = await syncNoteToObsidian(note)
+      return filePath ? { success: true, remoteId: filePath } : { success: false, error: 'Sync failed' }
+    }
     case 'none':
     default:
-      return null
+      return { success: false, error: 'No backend configured' }
   }
 }
 

@@ -158,7 +158,7 @@ export async function exchangeGoogleCode(code: string): Promise<{
  * Find or create the notes folder in Google Drive
  */
 async function getOrCreateNotesFolder(): Promise<string> {
-  const drive = getGoogleDriveClient()
+  const drive = await getGoogleDriveClient()
 
   // Search for existing folder
   const response = await drive.files.list({
@@ -346,7 +346,7 @@ function sanitizeFilename(title: string): Promise<string> {
  * Sync a single note to Google Drive
  */
 export async function syncNoteToGoogleDrive(note: Note): Promise<string | null> {
-  const drive = getGoogleDriveClient()
+  const drive = await getGoogleDriveClient()
 
   try {
     const folderId = await getOrCreateNotesFolder()
@@ -470,7 +470,7 @@ export async function syncAllToGoogleDrive(): Promise<SyncResult> {
  * Sync notes from Google Drive
  */
 export async function syncNotesFromGoogleDrive(): Promise<SyncResult> {
-  const drive = getGoogleDriveClient()
+  const drive = await getGoogleDriveClient()
 
   const result: SyncResult = {
     success: true,

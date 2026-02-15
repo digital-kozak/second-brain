@@ -302,7 +302,7 @@ export function BackendSelector() {
             )}
 
             {/* Setup Instructions */}
-            {currentMetadata?.setupInstructions.length > 0 && (
+            {currentMetadata?.setupInstructions && currentMetadata.setupInstructions.length > 0 && (
               <div className="space-y-2 text-sm">
                 <Label>Setup Instructions</Label>
                 <ol className="list-decimal list-inside space-y-1 text-muted-foreground">

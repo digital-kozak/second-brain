@@ -11,6 +11,7 @@ import {
 import {
   PanelLeftOpen,
   Plus,
+  X,
   MoreHorizontal,
   Share,
   ChevronRight,
@@ -29,12 +30,16 @@ interface HeaderProps {
 export function Header({ children }: HeaderProps) {
   const { isOpen, open } = useSidebarStore()
   const { toggle: toggleChat } = useChatStore()
-  const { createNewNote, selectNote } = useNotesStore()
+  const { createNewNote, selectNote, selectedNoteId } = useNotesStore()
   const { syncNow } = useSyncPoller()
 
   const handleCreateNote = async () => {
     const note = await createNewNote()
     if (note) selectNote(note.id)
+  }
+
+  const handleCloseNote = () => {
+    selectNote(null)
   }
 
   return (
@@ -120,6 +125,24 @@ export function Header({ children }: HeaderProps) {
             <p>Create New Note</p>
           </TooltipContent>
         </Tooltip>
+
+        {selectedNoteId && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 md:h-8 md:w-8"
+                onClick={handleCloseNote}
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>Close Note</p>
+            </TooltipContent>
+          </Tooltip>
+        )}
 
         <Tooltip>
           <TooltipTrigger asChild>

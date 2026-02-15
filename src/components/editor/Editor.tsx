@@ -88,18 +88,17 @@ export function Editor() {
     setUserInfo(getUserInfo())
   }, [])
   
-  // Get all notes for wiki-link suggestions
-  const allNotes: NoteItem[] = notes.map(n => ({ 
-    id: n.id, 
-    title: n.title 
-  }))
+  // Get all notes for wiki-link suggestions - memoized to prevent recreation
+  const allNotes: NoteItem[] = useMemo(() => 
+    notes.map(n => ({ id: n.id, title: n.title })), 
+    [notes]
+  )
   
-  // Get notes with content for transclusions
-  const transclusionNotes: TransclusionNote[] = notes.map(n => ({
-    id: n.id,
-    title: n.title,
-    content: n.content || '<p></p>',
-  }))
+  // Get notes with content for transclusions - memoized to prevent recreation
+  const transclusionNotes: TransclusionNote[] = useMemo(() => 
+    notes.map(n => ({ id: n.id, title: n.title, content: n.content || '<p></p>' })), 
+    [notes]
+  )
 
   const wikiLinkSuggestion = useMemo(() => createWikiLinkSuggestion(allNotes), [allNotes])
   const transclusionSuggestion = useMemo(() => createTransclusionSuggestion(transclusionNotes), [transclusionNotes])
